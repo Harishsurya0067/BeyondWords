@@ -18,7 +18,7 @@ import { audioManager } from "@/lib/audio/AudioManager";
 const ExperienceCanvas = dynamic(() => import("./three/ExperienceCanvas"), {
   ssr: false,
   loading: () => (
-    <div className="fixed inset-0 bg-[#0B0A1A]" aria-hidden="true" />
+    <div className="fixed inset-0 bg-[#90D5FF]" aria-hidden="true" />
   ),
 });
 
@@ -198,7 +198,7 @@ export function ExperienceClient() {
   };
 
   return (
-    <main className="relative w-full h-[100dvh] overflow-hidden bg-[#0B0A1A]">
+    <main className="relative w-full h-[100dvh] overflow-hidden bg-[#90D5FF]">
       {/* Seamless Full-Screen 3D WebGL World */}
       {mounted && (
         <ExperienceCanvas
@@ -225,7 +225,7 @@ export function ExperienceClient() {
             whileHover={{ opacity: 1 }}
             transition={{ delay: 1.5, duration: 0.6 }}
             onClick={() => setSkipSignal((n) => n + 1)}
-            className="fixed bottom-4 right-4 sm:bottom-6 sm:right-7 z-30 inline-flex items-center gap-1 rounded-full bg-white/80 hover:bg-white px-3.5 py-1.5 text-[11px] font-medium tracking-wider uppercase text-[#1a1220] backdrop-blur-md border border-white/80 shadow-sm transition cursor-pointer"
+            className="fixed bottom-4 right-4 sm:bottom-6 sm:right-7 z-30 inline-flex items-center gap-1 rounded-full bg-white/45 hover:bg-white/75 px-3.5 py-1.5 text-[11px] font-medium tracking-wider uppercase text-[#0b0e14] backdrop-blur-md border border-white/60 transition cursor-pointer"
           >
             <span>Skip</span>
             <ArrowRight className="w-3 h-3" aria-hidden="true" />
