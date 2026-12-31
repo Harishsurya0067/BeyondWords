@@ -80,7 +80,11 @@ export async function POST(req: NextRequest) {
         );
       }
       yesNoValue = parsed.data.yesNoAnswer as YesNoChoice;
-      textValue = null;
+      const optionalComment = parsed.data.textAnswer ?? "";
+      textValue =
+        optionalComment.trim().length > 0
+          ? optionalComment.replace(/\r\n/g, "\n")
+          : null;
     } else {
       // OPEN_ENDED: preserve line breaks, spacing inside paragraphs, and punctuation verbatim.
       const rawText = parsed.data.textAnswer ?? "";

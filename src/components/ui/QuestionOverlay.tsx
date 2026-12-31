@@ -14,7 +14,7 @@ interface QuestionOverlayProps {
   totalQuestions: number;
   submitting: boolean;
   errorMessage: string | null;
-  onSubmitYesNo: (choice: "YES") => void;
+  onSubmitYesNo: (choice: "YES", comment?: string) => void;
   onSubmitOpenEnded: (text: string) => void;
 }
 
@@ -108,7 +108,25 @@ export function QuestionOverlay({
           </h2>
 
           {question.type === "YES_NO" ? (
-            <div className="mt-5 flex flex-col items-center gap-2.5">
+            <div className="mt-4 flex flex-col items-center gap-3">
+              {/* Optional comment box for YES/NO questions */}
+              <div className="w-full text-left">
+                <label htmlFor={`comment-${question.id}`} className="sr-only">
+                  Optional comment
+                </label>
+                <textarea
+                  id={`comment-${question.id}`}
+                  name="comment"
+                  rows={2}
+                  maxLength={10000}
+                  value={draft}
+                  onFocus={() => void audioManager.playSfx("textarea_focus")}
+                  onChange={(e) => setDraft(e.target.value)}
+                  placeholder="Add a comment (optional)..."
+                  className="w-full min-h-[64px] max-h-[140px] resize-y rounded-2xl bg-white/75 px-4 py-2.5 text-[0.92rem] leading-[1.5] text-[#0b0e14] placeholder:text-[#0b0e14]/45 border border-[#0b0e14]/12 shadow-inner focus:outline-none focus:ring-2 focus:ring-[#ff4f97]/60 focus:border-[#ff4f97] transition"
+                />
+              </div>
+
               {/* Cute reaction cats directly above YES & NO buttons */}
               <div className="flex items-end justify-center gap-10">
                 <div className="flex flex-col items-center">
@@ -131,7 +149,7 @@ export function QuestionOverlay({
                   onMouseLeave={() => setYesHovered(false)}
                   onClick={() => {
                     void audioManager.playSfx("button_yes");
-                    onSubmitYesNo("YES");
+                    onSubmitYesNo("YES", draft.trim().length > 0 ? draft : undefined);
                   }}
                   className="yes-capsule inline-flex items-center justify-center gap-1.5 rounded-full px-5 py-2 text-sm font-semibold tracking-wide cursor-pointer disabled:opacity-65 disabled:cursor-wait"
                 >

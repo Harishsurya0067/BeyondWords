@@ -673,16 +673,23 @@ export function AdminDashboardClient({ admin }: AdminDashboardClientProps) {
                                 {a.questionText}
                               </p>
                               {a.questionType === "YES_NO" ? (
-                                <span
-                                  className={[
-                                    "inline-flex rounded-full px-3 py-1 text-xs font-bold",
-                                    a.yesNoAnswer === "YES"
-                                      ? "bg-[#ff4f97] text-white"
-                                      : "bg-[#ffd6e7] text-[#a31554]",
-                                  ].join(" ")}
-                                >
-                                  {a.yesNoAnswer}
-                                </span>
+                                <div className="space-y-2">
+                                  <span
+                                    className={[
+                                      "inline-flex rounded-full px-3 py-1 text-xs font-bold",
+                                      a.yesNoAnswer === "YES"
+                                        ? "bg-[#ff4f97] text-white"
+                                        : "bg-[#ffd6e7] text-[#a31554]",
+                                    ].join(" ")}
+                                  >
+                                    {a.yesNoAnswer}
+                                  </span>
+                                  {a.textAnswer && (
+                                    <div className="rounded-xl bg-[#f4f9fd] p-3.5 text-sm leading-relaxed text-[#0b0e14] whitespace-pre-wrap break-words border border-[#0b0e14]/6">
+                                      {a.textAnswer}
+                                    </div>
+                                  )}
+                                </div>
                               ) : (
                                 <div className="rounded-xl bg-[#f4f9fd] p-3.5 text-sm leading-relaxed text-[#0b0e14] whitespace-pre-wrap break-words border border-[#0b0e14]/6">
                                   {a.textAnswer}
@@ -724,16 +731,23 @@ export function AdminDashboardClient({ admin }: AdminDashboardClientProps) {
                   </div>
                   <p className="text-sm font-semibold text-[#0b0e14]">{a.questionText}</p>
                   {a.questionType === "YES_NO" ? (
-                    <span
-                      className={[
-                        "inline-flex rounded-full px-3 py-1 text-xs font-bold",
-                        a.yesNoAnswer === "YES"
-                          ? "bg-[#ff4f97] text-white"
-                          : "bg-[#ffd6e7] text-[#a31554]",
-                      ].join(" ")}
-                    >
-                      {a.yesNoAnswer}
-                    </span>
+                    <div className="space-y-2">
+                      <span
+                        className={[
+                          "inline-flex rounded-full px-3 py-1 text-xs font-bold",
+                          a.yesNoAnswer === "YES"
+                            ? "bg-[#ff4f97] text-white"
+                            : "bg-[#ffd6e7] text-[#a31554]",
+                        ].join(" ")}
+                      >
+                        {a.yesNoAnswer}
+                      </span>
+                      {a.textAnswer && (
+                        <div className="rounded-xl bg-[#f4f9fd] p-3.5 text-sm leading-relaxed text-[#0b0e14] whitespace-pre-wrap break-words border border-[#0b0e14]/6">
+                          {a.textAnswer}
+                        </div>
+                      )}
+                    </div>
                   ) : (
                     <div className="rounded-xl bg-[#f4f9fd] p-3.5 text-sm leading-relaxed text-[#0b0e14] whitespace-pre-wrap break-words border border-[#0b0e14]/6">
                       {a.textAnswer}

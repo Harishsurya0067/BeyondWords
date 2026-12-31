@@ -276,8 +276,8 @@ export function ExperienceClient() {
               totalQuestions={questions.length}
               submitting={submitting}
               errorMessage={submitError}
-              onSubmitYesNo={(choice) =>
-                handleSubmitAnswer({ yesNoAnswer: choice })
+              onSubmitYesNo={(choice, comment) =>
+                handleSubmitAnswer({ yesNoAnswer: choice, textAnswer: comment })
               }
               onSubmitOpenEnded={(text) =>
                 handleSubmitAnswer({ textAnswer: text })
