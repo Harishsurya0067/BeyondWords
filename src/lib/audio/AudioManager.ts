@@ -25,7 +25,9 @@ class AudioManagerImpl {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private musicBus: GainNode | null = null;
+  private musicAnalyser: AnalyserNode | null = null;
   private sfxBus: GainNode | null = null;
+  private bassAvg = 0;
 
   private bufferCache = new Map<string, AudioBuffer>();
   private loadingPromises = new Map<string, Promise<AudioBuffer | null>>();
@@ -96,9 +98,13 @@ class AudioManagerImpl {
       this.ctx = new AudioCtx();
       this.masterGain = this.ctx.createGain();
       this.musicBus = this.ctx.createGain();
+      this.musicAnalyser = this.ctx.createAnalyser();
+      this.musicAnalyser.fftSize = 256;
+      this.musicAnalyser.smoothingTimeConstant = 0.78;
       this.sfxBus = this.ctx.createGain();
 
-      this.musicBus.connect(this.masterGain);
+      this.musicBus.connect(this.musicAnalyser);
+      this.musicAnalyser.connect(this.masterGain);
       this.sfxBus.connect(this.masterGain);
       this.masterGain.connect(this.ctx.destination);
       this.applyBusGains();
@@ -116,6 +122,55 @@ class AudioManagerImpl {
     this.masterGain.gain.setTargetAtTime(masterTarget, now, 0.04);
     this.musicBus.gain.setTargetAtTime(musicTarget, now, 0.08);
     this.sfxBus.gain.setTargetAtTime(sfxTarget, now, 0.04);
+  }
+
+  public getMusicAnalyser(): AnalyserNode | null {
+    return this.musicAnalyser;
+  }
+
+  public getBeatMetrics(freqData: Uint8Array<ArrayBuffer>, timeData: Uint8Array<ArrayBuffer>): {
+    bass: number;
+    mid: number;
+    beat: number;
+    active: boolean;
+  } {
+    if (
+      !this.musicAnalyser ||
+      !this.unlocked ||
+      this.prefs.muted ||
+      this.prefs.musicPaused ||
+      !this.activeMusicSource
+    ) {
+      this.bassAvg *= 0.9;
+      return { bass: 0, mid: 0, beat: 0, active: false };
+    }
+
+    this.musicAnalyser.getByteFrequencyData(freqData);
+    this.musicAnalyser.getByteTimeDomainData(timeData);
+
+    // Low-end bass bins (approx 0-500 Hz)
+    let bassSum = 0;
+    const bassBins = Math.min(8, freqData.length);
+    for (let i = 0; i < bassBins; i++) {
+      bassSum += freqData[i];
+    }
+    const bass = bassBins > 0 ? bassSum / (bassBins * 255) : 0;
+
+    // Mid-range melodic bins
+    let midSum = 0;
+    const midStart = bassBins;
+    const midEnd = Math.min(36, freqData.length);
+    for (let i = midStart; i < midEnd; i++) {
+      midSum += freqData[i];
+    }
+    const mid = midEnd > midStart ? midSum / ((midEnd - midStart) * 255) : 0;
+
+    // Rolling bass average to detect beat transients/punches
+    this.bassAvg = this.bassAvg * 0.92 + bass * 0.08;
+    const excess = Math.max(0, bass - this.bassAvg * 1.08);
+    const beat = Math.min(1, excess * 4.5 + bass * 0.35);
+
+    return { bass, mid, beat, active: true };
   }
 
   public getSnapshot(): AudioSnapshot {

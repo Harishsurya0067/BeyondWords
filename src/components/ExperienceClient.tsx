@@ -13,6 +13,7 @@ import type {
 import type { ExperienceStage } from "./three/ExperienceCanvas";
 import { FinaleOverlay, QuestionOverlay } from "./ui/QuestionOverlay";
 import { AudioControls } from "./audio/AudioControls";
+import { MusicWaveVisualizer } from "./audio/MusicWaveVisualizer";
 import { audioManager } from "@/lib/audio/AudioManager";
 
 const ExperienceCanvas = dynamic(() => import("./three/ExperienceCanvas"), {
@@ -213,6 +214,9 @@ export function ExperienceClient() {
 
       {/* Minimal Floating Top-Right Audio Control & Enable Sound */}
       {mounted && <AudioControls />}
+
+      {/* Beat-Reactive Music Wave Visualizer (Bottom-Left) */}
+      {mounted && <MusicWaveVisualizer />}
 
       {/* Subtle Skip affordance only during intro (keeps screen minimal & clutter-free) */}
       <AnimatePresence>
