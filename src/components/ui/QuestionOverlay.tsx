@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Send, Loader2, RotateCcw, Sparkles } from "lucide-react";
 import type { ClosingConfigDTO, QuestionDTO } from "@/lib/types";
-import { HappyFaceIcon } from "./FaceBadges";
+import { HappyFaceIcon, HappyReactionCat, SadReactionCat } from "./FaceBadges";
 import { EscapingNoButton } from "./EscapingNoButton";
 import { audioManager } from "@/lib/audio/AudioManager";
 
@@ -29,6 +29,8 @@ export function QuestionOverlay({
 }: QuestionOverlayProps) {
   const [draft, setDraft] = useState("");
   const [localError, setLocalError] = useState<string | null>(null);
+  const [yesHovered, setYesHovered] = useState(false);
+  const [noDodging, setNoDodging] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
   const yesBtnRef = useRef<HTMLButtonElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -106,13 +108,27 @@ export function QuestionOverlay({
           </h2>
 
           {question.type === "YES_NO" ? (
-            <div className="mt-6 flex flex-col items-center gap-3">
+            <div className="mt-5 flex flex-col items-center gap-2.5">
+              {/* Cute reaction cats directly above YES & NO buttons */}
+              <div className="flex items-end justify-center gap-10">
+                <div className="flex flex-col items-center">
+                  <HappyReactionCat active={yesHovered || submitting} />
+                </div>
+                <div className="flex flex-col items-center">
+                  <SadReactionCat active={noDodging} />
+                </div>
+              </div>
+
               <div className="flex items-center justify-center gap-4">
                 <button
                   ref={yesBtnRef}
                   type="button"
                   disabled={submitting}
-                  onMouseEnter={() => void audioManager.playSfx("button_hover")}
+                  onMouseEnter={() => {
+                    setYesHovered(true);
+                    void audioManager.playSfx("button_hover");
+                  }}
+                  onMouseLeave={() => setYesHovered(false)}
                   onClick={() => {
                     void audioManager.playSfx("button_yes");
                     onSubmitYesNo("YES");
@@ -130,6 +146,7 @@ export function QuestionOverlay({
                 <EscapingNoButton
                   protectedRefs={[cardRef, yesBtnRef]}
                   resetKey={question.id}
+                  onDodgingChange={setNoDodging}
                 />
               </div>
 

@@ -733,6 +733,7 @@ const HNY_VERTEX_SHADER = /* glsl */ `
   uniform float uForm;
   uniform float uDissolve;
   uniform float uFinaleOrbit;
+  uniform vec2 uCursor;
 
   varying vec2 vUv;
   varying float vAlpha;
@@ -764,6 +765,14 @@ const HNY_VERTEX_SHADER = /* glsl */ `
 
     vec3 pos = mix(aStartPos, aTargetPos, formEased) + drift + swirlOffset;
     pos += aDissolveDir * dissolveEased * (5.2 + aSpeed * 2.2);
+
+    // Fluid cursor-breeze interaction: nearby HAPPY NEW YEAR words flow gently around the cursor
+    vec2 toWord = pos.xy - uCursor;
+    float cDist = length(toWord);
+    float cInfluence = smoothstep(2.4, 0.0, cDist);
+    vec2 cDir = cDist > 0.001 ? toWord / cDist : vec2(0.0, 1.0);
+    pos.xy += cDir * cInfluence * mix(1.05, 0.42, formEased);
+    pos.z += cInfluence * 0.45;
 
     if (uFinaleOrbit > 0.001) {
       float ang = aPhase + uTime * (0.08 + aSpeed * 0.05);
@@ -822,6 +831,7 @@ const SORRY_VERTEX_SHADER = /* glsl */ `
   uniform float uAbsorb;
   uniform float uPandaOffsetY;
   uniform float uPandaScale;
+  uniform vec2 uCursor;
 
   varying vec2 vUv;
   varying float vAlpha;
@@ -873,6 +883,14 @@ const SORRY_VERTEX_SHADER = /* glsl */ `
     vec3 pos = mix(midSwirl, targetScaled, formEased) + drift + swirl + inwardPull;
     pos.y += sin(uTime * 1.9) * 0.025 * formEased * smoothstep(-1.0, 1.2, aTargetPos.y);
 
+    // Fluid cursor-breeze interaction: nearby SORRY words flow gracefully around cursor movement
+    vec2 toWordS = pos.xy - uCursor;
+    float cDistS = length(toWordS);
+    float cInfS = smoothstep(2.3, 0.0, cDistS) * (1.0 - absorbEased);
+    vec2 cDirS = cDistS > 0.001 ? toWordS / cDistS : vec2(0.0, 1.0);
+    pos.xy += cDirS * cInfS * mix(0.95, 0.38, max(formEased, inTextHold));
+    pos.z += cInfS * 0.42;
+
     float tilt = mix(sin(uTime * aSpeed + aPhase) * 0.48, 0.0, max(formEased, inTextHold));
     float ct = cos(tilt);
     float st = sin(tilt);
@@ -908,7 +926,8 @@ const SORRY_FRAGMENT_SHADER = /* glsl */ `
 function WordCloudEngine({ choreography }: { choreography: React.MutableRefObject<ChoreographyState> }) {
   const hnyMatRef = useRef<THREE.ShaderMaterial>(null);
   const sorryMatRef = useRef<THREE.ShaderMaterial>(null);
-  const { size } = useThree();
+  const cursorSmooth = useRef(new THREE.Vector2(99, 99));
+  const { size, pointer, viewport } = useThree();
   const isCompact = size.width < 768;
 
   const { hnyGeometry, hnyTexture, sorryGeometry, sorryTexture } = useMemo(() => {
@@ -1015,15 +1034,22 @@ function WordCloudEngine({ choreography }: { choreography: React.MutableRefObjec
     };
   }, [hnyGeometry, hnyTexture, sorryGeometry, sorryTexture]);
 
-  useFrame((state) => {
+  useFrame((state, rawDelta) => {
     const c = choreography.current;
     const t = state.clock.elapsedTime;
+    const dt = Math.min(rawDelta, 0.05);
+    const targetX = (pointer.x * viewport.width) * 0.52;
+    const targetY = (pointer.y * viewport.height) * 0.52;
+    cursorSmooth.current.x = THREE.MathUtils.lerp(cursorSmooth.current.x, targetX, dt * 8.0);
+    cursorSmooth.current.y = THREE.MathUtils.lerp(cursorSmooth.current.y, targetY, dt * 8.0);
+
     if (hnyMatRef.current) {
       hnyMatRef.current.uniforms.uTime.value = t;
       hnyMatRef.current.uniforms.uAppear.value = c.hnyAppear;
       hnyMatRef.current.uniforms.uForm.value = c.hnyForm;
       hnyMatRef.current.uniforms.uDissolve.value = c.hnyDissolve;
       hnyMatRef.current.uniforms.uFinaleOrbit.value = c.finaleProgress;
+      hnyMatRef.current.uniforms.uCursor.value.copy(cursorSmooth.current);
     }
     if (sorryMatRef.current) {
       sorryMatRef.current.uniforms.uTime.value = t;
@@ -1035,15 +1061,16 @@ function WordCloudEngine({ choreography }: { choreography: React.MutableRefObjec
       sorryMatRef.current.uniforms.uAbsorb.value = c.sorryAbsorb;
       sorryMatRef.current.uniforms.uPandaOffsetY.value = c.pandaOffsetY;
       sorryMatRef.current.uniforms.uPandaScale.value = c.pandaScale;
+      sorryMatRef.current.uniforms.uCursor.value.copy(cursorSmooth.current);
     }
   });
 
   const hnyUniforms = useMemo(
-    () => ({ uMap: { value: hnyTexture }, uTime: { value: 0 }, uAppear: { value: 0 }, uForm: { value: 0 }, uDissolve: { value: 0 }, uFinaleOrbit: { value: 0 } }),
+    () => ({ uMap: { value: hnyTexture }, uTime: { value: 0 }, uAppear: { value: 0 }, uForm: { value: 0 }, uDissolve: { value: 0 }, uFinaleOrbit: { value: 0 }, uCursor: { value: new THREE.Vector2(99, 99) } }),
     [hnyTexture]
   );
   const sorryUniforms = useMemo(
-    () => ({ uMap: { value: sorryTexture }, uTime: { value: 0 }, uAppear: { value: 0 }, uTextForm: { value: 0 }, uTextDisperse: { value: 0 }, uForm: { value: 0 }, uTint: { value: 0 }, uAbsorb: { value: 0 }, uPandaOffsetY: { value: 0 }, uPandaScale: { value: 1 } }),
+    () => ({ uMap: { value: sorryTexture }, uTime: { value: 0 }, uAppear: { value: 0 }, uTextForm: { value: 0 }, uTextDisperse: { value: 0 }, uForm: { value: 0 }, uTint: { value: 0 }, uAbsorb: { value: 0 }, uPandaOffsetY: { value: 0 }, uPandaScale: { value: 1 }, uCursor: { value: new THREE.Vector2(99, 99) } }),
     [sorryTexture]
   );
 
