@@ -19,76 +19,49 @@ interface LiquidGlassWave {
   waveInfluence: number;
 }
 
+// 3 subtle, slow-moving liquid-glass wave ribbons (15-25% opacity) anchored in the lower horizon
 const LIQUID_WAVES: LiquidGlassWave[] = [
   {
-    freq: 1.55,
-    speedMul: 0.68,
-    phaseOffset: 0.4,
+    freq: 1.45,
+    speedMul: 0.55,
+    phaseOffset: 0.5,
     ampScale: 0.85,
-    yOffsetRatio: -0.1,
-    fillTop: "rgba(255, 255, 255, 0.16)",
+    yOffsetRatio: 0.02,
+    fillTop: "rgba(255, 255, 255, 0.09)",
     fillBottom: "rgba(144, 213, 255, 0.0)",
-    rimColor: "rgba(225, 245, 255, 0.62)",
-    rimGlow: "rgba(255, 255, 255, 0.55)",
-    rimWidth: 1.4,
-    glowBlur: 12,
-    waveInfluence: 0.55,
+    rimColor: "rgba(220, 246, 255, 0.22)",
+    rimGlow: "rgba(210, 244, 255, 0.25)",
+    rimWidth: 1.3,
+    glowBlur: 10,
+    waveInfluence: 0.65,
   },
   {
-    freq: 2.05,
-    speedMul: 0.92,
-    phaseOffset: 1.9,
+    freq: 1.9,
+    speedMul: 0.72,
+    phaseOffset: 2.3,
     ampScale: 1.0,
-    yOffsetRatio: -0.02,
-    fillTop: "rgba(220, 214, 255, 0.14)",
+    yOffsetRatio: 0.1,
+    fillTop: "rgba(215, 243, 255, 0.11)",
     fillBottom: "rgba(255, 255, 255, 0.0)",
-    rimColor: "rgba(232, 224, 255, 0.7)",
-    rimGlow: "rgba(215, 235, 255, 0.65)",
-    rimWidth: 1.6,
-    glowBlur: 15,
-    waveInfluence: 0.75,
+    rimColor: "rgba(255, 255, 255, 0.24)",
+    rimGlow: "rgba(225, 248, 255, 0.28)",
+    rimWidth: 1.5,
+    glowBlur: 12,
+    waveInfluence: 0.85,
   },
   {
-    freq: 1.75,
-    speedMul: 1.12,
-    phaseOffset: 3.4,
-    ampScale: 1.08,
-    yOffsetRatio: 0.05,
-    fillTop: "rgba(255, 212, 232, 0.15)",
-    fillBottom: "rgba(255, 255, 255, 0.0)",
-    rimColor: "rgba(255, 216, 234, 0.72)",
-    rimGlow: "rgba(255, 195, 225, 0.55)",
-    rimWidth: 1.75,
-    glowBlur: 16,
-    waveInfluence: 0.9,
-  },
-  {
-    freq: 2.45,
-    speedMul: 0.84,
-    phaseOffset: 4.8,
+    freq: 1.25,
+    speedMul: 0.62,
+    phaseOffset: 4.1,
     ampScale: 0.92,
-    yOffsetRatio: 0.11,
-    fillTop: "rgba(255, 255, 255, 0.22)",
-    fillBottom: "rgba(215, 243, 255, 0.02)",
-    rimColor: "rgba(255, 255, 255, 0.88)",
-    rimGlow: "rgba(255, 255, 255, 0.85)",
-    rimWidth: 2.1,
-    glowBlur: 18,
-    waveInfluence: 1.05,
-  },
-  {
-    freq: 1.35,
-    speedMul: 1.04,
-    phaseOffset: 2.6,
-    ampScale: 1.14,
-    yOffsetRatio: 0.17,
-    fillTop: "rgba(195, 238, 255, 0.2)",
+    yOffsetRatio: 0.18,
+    fillTop: "rgba(255, 255, 255, 0.12)",
     fillBottom: "rgba(144, 213, 255, 0.0)",
-    rimColor: "rgba(255, 255, 255, 0.92)",
-    rimGlow: "rgba(210, 244, 255, 0.85)",
-    rimWidth: 2.25,
-    glowBlur: 20,
-    waveInfluence: 1.15,
+    rimColor: "rgba(240, 250, 255, 0.2)",
+    rimGlow: "rgba(255, 255, 255, 0.22)",
+    rimWidth: 1.4,
+    glowBlur: 10,
+    waveInfluence: 1.0,
   },
 ];
 
@@ -140,7 +113,7 @@ export function MusicWaveVisualizer() {
       for (let i = 0; i <= samples; i++) {
         const t = i / samples;
         const x = t * width;
-        const edgePinch = 0.22 + 0.78 * Math.pow(Math.sin(t * Math.PI), 0.65);
+        const edgePinch = 0.2 + 0.8 * Math.pow(Math.sin(t * Math.PI), 0.7);
 
         let audioSample = 0;
         if (active && !prefersReducedMotion) {
@@ -155,25 +128,25 @@ export function MusicWaveVisualizer() {
           t * Math.PI * 2 * wave.freq + phase * wave.speedMul + wave.phaseOffset
         );
         const harmonicWave =
-          0.4 *
+          0.36 *
           Math.sin(
-            t * Math.PI * 2 * (wave.freq * 1.6) -
-              phase * wave.speedMul * 0.65 +
-              wave.phaseOffset * 1.25
+            t * Math.PI * 2 * (wave.freq * 1.55) -
+              phase * wave.speedMul * 0.6 +
+              wave.phaseOffset * 1.2
           );
 
         const amp = baseAmp * wave.ampScale;
-        const beatBoost = active ? smoothBeat * 30 * wave.waveInfluence : 0;
+        const beatBoost = active ? smoothBeat * 22 * wave.waveInfluence : 0;
         const y =
           centerY +
           edgePinch *
             ((primaryWave + harmonicWave) * amp +
-              audioSample * (amp * 0.75 + beatBoost));
+              audioSample * (amp * 0.6 + beatBoost));
 
         points.push({ x, y });
       }
 
-      // 1. Translucent Liquid Glass Sheet Fill
+      // 1. Subtle Translucent Liquid Glass Fill
       ctx.save();
       ctx.beginPath();
       ctx.moveTo(points[0].x, points[0].y);
@@ -191,7 +164,7 @@ export function MusicWaveVisualizer() {
       ctx.fill();
       ctx.restore();
 
-      // 2. Crisp Luminous Specular Glass Rim
+      // 2. Soft Cyan-White Illuminated Rim
       ctx.save();
       ctx.beginPath();
       ctx.moveTo(points[0].x, points[0].y);
@@ -199,11 +172,11 @@ export function MusicWaveVisualizer() {
         ctx.lineTo(points[i].x, points[i].y);
       }
       ctx.shadowBlur = active
-        ? wave.glowBlur + smoothBeat * 10
-        : wave.glowBlur * 0.55;
+        ? wave.glowBlur + smoothBeat * 6
+        : wave.glowBlur * 0.5;
       ctx.shadowColor = wave.rimGlow;
       ctx.strokeStyle = wave.rimColor;
-      ctx.lineWidth = wave.rimWidth + (active ? smoothBeat * 0.6 : 0);
+      ctx.lineWidth = wave.rimWidth + (active ? smoothBeat * 0.35 : 0);
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
       ctx.stroke();
@@ -228,19 +201,19 @@ export function MusicWaveVisualizer() {
           timeData
         );
 
-        const targetEnergy = active ? Math.min(1, bass * 0.7 + mid * 0.5) : 0;
-        smoothEnergy += (targetEnergy - smoothEnergy) * 0.18;
-        smoothBeat += (beat - smoothBeat) * 0.28;
+        const targetEnergy = active ? Math.min(1, bass * 0.65 + mid * 0.45) : 0;
+        smoothEnergy += (targetEnergy - smoothEnergy) * 0.16;
+        smoothBeat += (beat - smoothBeat) * 0.24;
 
         if (!prefersReducedMotion) {
-          phase += active ? 0.022 + smoothBeat * 0.042 : 0.008;
+          phase += active ? 0.015 + smoothBeat * 0.028 : 0.006;
         }
 
         const baseAmp = prefersReducedMotion
-          ? 6
+          ? 5
           : active
-            ? 14 + smoothEnergy * 32 + smoothBeat * 26
-            : 8;
+            ? 10 + smoothEnergy * 24 + smoothBeat * 18
+            : 6;
 
         for (let i = 0; i < LIQUID_WAVES.length; i++) {
           drawLiquidWave(width, height, LIQUID_WAVES[i], baseAmp, active);
@@ -270,7 +243,7 @@ export function MusicWaveVisualizer() {
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className="fixed inset-x-0 bottom-0 h-[54vh] w-full z-[5] pointer-events-none block"
+      className="fixed inset-x-0 bottom-0 h-[34vh] w-full z-[5] pointer-events-none block"
     />
   );
 }

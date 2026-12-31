@@ -44,7 +44,7 @@ export function AudioControls() {
             exit={{ opacity: 0, y: -10, scale: 0.94 }}
             transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
             onClick={handleEnableSound}
-            className="fixed top-4 right-4 sm:top-6 sm:right-7 z-40 inline-flex items-center gap-2 rounded-full sky-glass px-3.5 py-2 text-xs font-semibold text-[#1a1220] hover:scale-[1.03] active:scale-[0.98] transition cursor-pointer shadow-sm"
+            className="fixed top-4 right-4 sm:top-6 sm:right-7 z-40 inline-flex items-center gap-2 rounded-full bg-white/65 hover:bg-white/88 backdrop-blur-md border border-white/80 px-4 py-2 text-xs font-semibold text-[#0b0e14] hover:scale-[1.03] active:scale-[0.98] transition-all duration-200 cursor-pointer shadow-[0_6px_22px_rgba(11,14,20,0.08)]"
           >
             <Sparkles className="w-3.5 h-3.5 text-[#ff4f97]" aria-hidden="true" />
             <span>Tap to Enable Sound</span>
@@ -65,7 +65,7 @@ export function AudioControls() {
             aria-expanded={expanded}
             aria-label="Volume settings"
             title="Volume settings"
-            className="sky-glass inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[#0b0e14] hover:scale-[1.02] transition cursor-pointer"
+            className="bg-white/65 hover:bg-white/88 backdrop-blur-md border border-white/80 shadow-[0_6px_22px_rgba(11,14,20,0.08)] inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[#0b0e14] hover:scale-[1.02] transition-all duration-200 cursor-pointer"
           >
             <Volume2 className="w-3.5 h-3.5 text-[#ff4f97]" aria-hidden="true" />
             <span className="hidden sm:inline-block text-[11px] font-medium text-[#0b0e14]/75 max-w-[150px] truncate">

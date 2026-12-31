@@ -201,6 +201,32 @@ export function ExperienceClient() {
 
   return (
     <main className="relative w-full h-[100dvh] overflow-hidden bg-[#90D5FF]">
+      {/* Dreamy Sky Atmospheric Layers (subtle blue depth, soft light rays, delicate cloud mist) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-[1]"
+        style={{
+          background:
+            "radial-gradient(ellipse 85% 65% at 50% 42%, rgba(232, 247, 255, 0.34) 0%, rgba(168, 224, 255, 0.16) 45%, rgba(116, 194, 248, 0.22) 100%)",
+        }}
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-[2] opacity-55"
+        style={{
+          background:
+            "conic-gradient(from 195deg at 50% 18%, transparent 0deg, rgba(255, 255, 255, 0.18) 18deg, transparent 42deg, rgba(218, 244, 255, 0.15) 68deg, transparent 96deg, rgba(255, 255, 255, 0.14) 132deg, transparent 175deg)",
+        }}
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-x-0 top-0 h-[42vh] z-[2]"
+        style={{
+          background:
+            "radial-gradient(ellipse 70% 80% at 22% 18%, rgba(255, 255, 255, 0.14) 0%, transparent 70%), radial-gradient(ellipse 65% 75% at 78% 24%, rgba(235, 249, 255, 0.14) 0%, transparent 70%)",
+        }}
+      />
+
       {/* Seamless Full-Screen 3D WebGL World */}
       {mounted && (
         <ExperienceCanvas
@@ -230,10 +256,10 @@ export function ExperienceClient() {
             whileHover={{ opacity: 1 }}
             transition={{ delay: 1.5, duration: 0.6 }}
             onClick={() => setSkipSignal((n) => n + 1)}
-            className="fixed bottom-4 right-4 sm:bottom-6 sm:right-7 z-30 inline-flex items-center gap-1 rounded-full bg-white/45 hover:bg-white/75 px-3.5 py-1.5 text-[11px] font-medium tracking-wider uppercase text-[#0b0e14] backdrop-blur-md border border-white/60 transition cursor-pointer"
+            className="fixed bottom-4 right-4 sm:bottom-6 sm:right-7 z-30 group inline-flex items-center gap-1.5 rounded-full bg-white/62 hover:bg-white/88 px-4 py-2 text-[11px] font-semibold tracking-wider uppercase text-[#0b0e14]/85 hover:text-[#0b0e14] backdrop-blur-md border border-white/80 shadow-[0_6px_20px_rgba(11,14,20,0.08)] transition-all duration-200 cursor-pointer"
           >
             <span>Skip</span>
-            <ArrowRight className="w-3 h-3" aria-hidden="true" />
+            <ArrowRight className="w-3 h-3 transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
           </motion.button>
         )}
       </AnimatePresence>

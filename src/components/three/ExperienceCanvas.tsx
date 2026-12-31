@@ -552,8 +552,8 @@ interface TextFormationData {
 }
 
 function sampleHappyNewYearTargets(count: number): TextFormationData {
-  const width = 1100;
-  const height = 520;
+  const width = 1280;
+  const height = 560;
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -563,31 +563,46 @@ function sampleHappyNewYearTargets(count: number): TextFormationData {
   ctx.fillStyle = "#000000";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = `800 220px "Space Grotesk", "Inter", Arial Black, system-ui, sans-serif`;
+  if ("letterSpacing" in ctx) {
+    (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = "10px";
+  }
+  ctx.font = `800 228px "Space Grotesk", "Inter", Arial Black, system-ui, sans-serif`;
   ctx.fillText("HAPPY", width / 2, height * 0.3);
-  ctx.font = `800 185px "Space Grotesk", "Inter", Arial Black, system-ui, sans-serif`;
+  ctx.font = `800 192px "Space Grotesk", "Inter", Arial Black, system-ui, sans-serif`;
   ctx.fillText("NEW YEAR", width / 2, height * 0.72);
 
   const img = ctx.getImageData(0, 0, width, height).data;
   const pixels: Array<[number, number]> = [];
-  for (let y = 0; y < height; y += 3) {
-    for (let x = 0; x < width; x += 3) {
-      if (img[(y * width + x) * 4 + 3] > 110) pixels.push([x, y]);
+  // Stratified 4px grid prevents messy overlapping clusters while keeping crisp letter silhouettes
+  for (let y = 0; y < height; y += 4) {
+    for (let x = 0; x < width; x += 4) {
+      if (img[(y * width + x) * 4 + 3] > 120) pixels.push([x, y]);
     }
   }
 
   const rand = mulberry32(2027);
+  // Deterministic Fisher-Yates shuffle so words distribute evenly across all letters
+  for (let i = pixels.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    const tmp = pixels[i];
+    pixels[i] = pixels[j];
+    pixels[j] = tmp;
+  }
+
   const positions = new Float32Array(count * 3);
-  const worldWidth = 9.4;
+  const worldWidth = 10.6;
   const worldHeight = worldWidth * (height / width);
 
   for (let i = 0; i < count; i++) {
-    const pick = pixels.length > 0 ? pixels[Math.floor(rand() * pixels.length)] : [width / 2, height / 2];
-    const nx = (pick[0] + (rand() - 0.5) * 2.4) / width - 0.5;
-    const ny = 0.5 - (pick[1] + (rand() - 0.5) * 2.4) / height;
+    const pick =
+      pixels.length > 0
+        ? pixels[i % pixels.length]
+        : [width / 2, height / 2];
+    const nx = (pick[0] + (rand() - 0.5) * 1.4) / width - 0.5;
+    const ny = 0.5 - (pick[1] + (rand() - 0.5) * 1.4) / height;
     positions[i * 3] = nx * worldWidth;
-    positions[i * 3 + 1] = ny * worldHeight + 0.15;
-    positions[i * 3 + 2] = (rand() - 0.5) * 0.38;
+    positions[i * 3 + 1] = ny * worldHeight + 0.14;
+    positions[i * 3 + 2] = (rand() - 0.5) * 0.36;
   }
   return { positions, count };
 }
@@ -737,6 +752,8 @@ const HNY_VERTEX_SHADER = /* glsl */ `
 
   varying vec2 vUv;
   varying float vAlpha;
+  varying float vHighlight;
+  varying float vDepthShade;
 
   float easeInOutCubic(float t) {
     return t < 0.5 ? 4.0 * t * t * t : 1.0 - pow(-2.0 * t + 2.0, 3.0) / 2.0;
@@ -784,13 +801,20 @@ const HNY_VERTEX_SHADER = /* glsl */ `
     float tilt = (1.0 - formEased) * sin(uTime * aSpeed + aPhase) * 0.42 + dissolveEased * aDelay * 1.2;
     float ct = cos(tilt);
     float st = sin(tilt);
-    vec2 localQuad = position.xy * aScale * mix(1.65, 0.82, formEased) * (1.0 - 0.15 * dissolveEased);
+    vec2 localQuad = position.xy * aScale * mix(1.48, 0.66, formEased) * (1.0 - 0.15 * dissolveEased);
     if (uFinaleOrbit > 0.001) localQuad *= mix(1.0, 1.1, uFinaleOrbit);
     vec2 rotated = vec2(localQuad.x * ct - localQuad.y * st, localQuad.x * st + localQuad.y * ct);
 
     vec4 mvPos = viewMatrix * modelMatrix * vec4(pos, 1.0);
     mvPos.xy += rotated;
     gl_Position = projectionMatrix * mvPos;
+
+    // Subtle light sweep across the formed HAPPY NEW YEAR letters + subtle icy-cyan/white edge highlights
+    float sweepPos = mix(-7.5, 7.5, fract(uTime * 0.22));
+    float sweep = exp(-pow((pos.x - sweepPos) * 0.72, 2.0)) * smoothstep(0.75, 1.0, formEased) * (1.0 - localDissolve);
+    float rimHighlight = step(0.88, fract(aDelay * 13.7)) * 0.22;
+    vHighlight = clamp(sweep * 0.55 + rimHighlight, 0.0, 0.65);
+    vDepthShade = clamp((pos.z + 0.3) * 1.4, 0.0, 1.0);
 
     float baseFade = smoothstep(0.0, 1.0, clamp((uAppear - aDelay * 0.55) / 0.45, 0.0, 1.0));
     float dissolveFade = 1.0 - smoothstep(0.18, 0.96, localDissolve);
@@ -803,12 +827,18 @@ const HNY_FRAGMENT_SHADER = /* glsl */ `
   uniform sampler2D uMap;
   varying vec2 vUv;
   varying float vAlpha;
+  varying float vHighlight;
+  varying float vDepthShade;
 
   void main() {
     vec4 tex = texture2D(uMap, vUv);
     float alpha = tex.a * vAlpha;
     if (alpha < 0.03) discard;
-    gl_FragColor = vec4(0.04, 0.055, 0.085, alpha);
+    // Predominantly charcoal black with subtle 3D depth shading and delicate icy-cyan/white highlights
+    vec3 charcoal = mix(vec3(0.08, 0.12, 0.18), vec3(0.04, 0.055, 0.085), vDepthShade);
+    vec3 icyCyan = vec3(0.76, 0.93, 1.0);
+    vec3 col = mix(charcoal, icyCyan, vHighlight * 0.45);
+    gl_FragColor = vec4(col, alpha);
   }
 `;
 
@@ -1592,7 +1622,7 @@ function AmbientSparkles({
     const colors = new Float32Array(count * 3);
     const spd = new Float32Array(count);
 
-    const palette = [new THREE.Color("#fff7ef"), new THREE.Color("#ffd0e4"), new THREE.Color("#ff8fbe"), new THREE.Color("#ffe9bd")];
+    const palette = [new THREE.Color("#ffffff"), new THREE.Color("#e4f5ff"), new THREE.Color("#c8ebff"), new THREE.Color("#f5fbff")];
     for (let i = 0; i < count; i++) {
       const x = (Math.random() - 0.5) * 11;
       const y = (Math.random() - 0.5) * 7.5;
