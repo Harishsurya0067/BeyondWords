@@ -11,12 +11,8 @@ import { audioManager } from "@/lib/audio/AudioManager";
 
 export const ANIMATION_CONFIG = {
   timeline: {
-    // Stage 1: Sakura Tunnel walk -> "HAPPY NEW YEAR" reveal at the end
-    tunnelWalkDuration: 9.5,
-    hnyAppearDuration: 1.8,
-    hnyFormDuration: 3.0,
-    hnyHoldDuration: 2.6,
-    hnyFadeOutDuration: 1.2,
+    // Stage 1: Sakura Tunnel intro (exact sakura-tunnel/main.py scene, no New Year text)
+    tunnelWalkDuration: 12.0,
 
     // Stage 2: Framing for Questions
     questionsFramingDuration: 1.15,
@@ -1256,9 +1252,7 @@ function WordCloudEngine({ choreography }: { choreography: React.MutableRefObjec
   }, []);
 
   useEffect(() => {
-    hnyGeometry.instanceCount = isCompact
-      ? ANIMATION_CONFIG.words.hnyMobileCount
-      : ANIMATION_CONFIG.words.hnyDesktopCount;
+    hnyGeometry.instanceCount = 0;
     sorryGeometry.instanceCount = isCompact
       ? ANIMATION_CONFIG.words.sorryMobileCount
       : ANIMATION_CONFIG.words.sorryDesktopCount;
@@ -1913,7 +1907,7 @@ function SceneController({
   const timelineRef = useRef<gsap.core.Timeline | null>(null);
   const completedRef = useRef(false);
 
-  // STAGE 1: Sakura Tunnel Walk -> "HAPPY NEW YEAR" displayed at the end -> Questions
+  // STAGE 1: Exact Sakura Tunnel Intro (no New Year text) -> Questions
   const runIntroTimeline = (fastMode = false) => {
     if (timelineRef.current) timelineRef.current.kill();
     completedRef.current = false;
@@ -1923,7 +1917,7 @@ function SceneController({
       gsap.set(c, {
         tunnelProgress: 1,
         hnyAppear: 0,
-        hnyForm: 1,
+        hnyForm: 0,
         hnyDissolve: 1,
         sorryAppear: 0,
         sorryTextForm: 0,
@@ -1945,7 +1939,7 @@ function SceneController({
       tunnelProgress: 0,
       hnyAppear: 0,
       hnyForm: 0,
-      hnyDissolve: 0,
+      hnyDissolve: 1,
       sorryAppear: 0,
       sorryTextForm: 0,
       sorryTextDisperse: 0,
@@ -1969,47 +1963,15 @@ function SceneController({
       },
     });
 
-    // Walk forward through the moonlit Sakura Tunnel -> display ONLY "HAPPY NEW YEAR" at the end
+    // Walk forward through the moonlit Sakura Tunnel -> transition straight to Questions
     tl.to(c, {
       tunnelProgress: 1,
       duration: tc.tunnelWalkDuration,
       ease: "sine.inOut",
       onStart: () => {
         void audioManager.setMusicStage("intro_ambient");
-        void audioManager.playSfx("floating_words");
       },
-    })
-      .to(
-        c,
-        {
-          hnyAppear: 1,
-          duration: tc.hnyAppearDuration,
-          ease: "power2.out",
-        },
-        "-=2.6"
-      )
-      .to(
-        c,
-        {
-          hnyForm: 1,
-          duration: tc.hnyFormDuration,
-          ease: "power3.inOut",
-          onStart: () => {
-            void audioManager.setMusicStage("new_year_formation");
-            void audioManager.playSfx("word_formation");
-          },
-          onComplete: () => {
-            void audioManager.playSfx("new_year_chime");
-          },
-        },
-        "-=1.2"
-      )
-      .to({}, { duration: tc.hnyHoldDuration })
-      .to(c, {
-        hnyDissolve: 1,
-        duration: tc.hnyDissolveDuration,
-        ease: "power2.inOut",
-      });
+    });
 
     timelineRef.current = tl;
   };
