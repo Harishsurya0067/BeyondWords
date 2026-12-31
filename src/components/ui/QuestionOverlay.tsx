@@ -89,7 +89,7 @@ export function QuestionOverlay({
           animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
           exit={{ opacity: 0, y: -18, scale: 0.97, filter: "blur(5px)" }}
           transition={{ duration: 0.52, ease: [0.22, 1, 0.36, 1] }}
-          className="sky-glass pointer-events-auto w-full max-w-[660px] rounded-[24px] sm:rounded-[28px] px-5 py-5 sm:px-8 sm:py-7 text-center max-h-[50dvh] overflow-y-auto"
+          className="sky-glass pointer-events-auto w-full max-w-[660px] rounded-[24px] sm:rounded-[28px] px-5 py-5 sm:px-8 sm:py-7 text-center overflow-visible"
         >
           {/* Minimal step whisper */}
           <div className="mb-3 flex items-center justify-center gap-2">
@@ -241,7 +241,7 @@ export function FinaleOverlay({ closing, onReplay }: FinaleOverlayProps) {
       transition={{ delay: 0.9, duration: 1.0, ease: [0.22, 1, 0.36, 1] }}
       className="fixed inset-x-0 bottom-[3vh] sm:bottom-[6vh] z-20 flex flex-col items-center px-4 sm:px-6 pointer-events-none"
     >
-      <div className="sky-glass pointer-events-auto max-w-[650px] w-full rounded-[24px] sm:rounded-[30px] px-5 py-5 sm:px-9 sm:py-7 text-center max-h-[50dvh] overflow-y-auto">
+      <div className="sky-glass pointer-events-auto max-w-[650px] w-full rounded-[24px] sm:rounded-[30px] px-5 py-5 sm:px-9 sm:py-7 text-center overflow-visible">
         <div className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-[#ff4f97]/12 px-3 py-1 text-[11px] font-semibold tracking-[0.16em] uppercase text-[#b81d60]">
           <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
           <span>New Year Wish</span>
