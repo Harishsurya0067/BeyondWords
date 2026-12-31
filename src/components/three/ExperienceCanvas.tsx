@@ -159,7 +159,11 @@ function createWordTexture(
   ctx.fillStyle = color;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = `700 ${fontSize}px "Space Grotesk", "Inter", system-ui, sans-serif`;
+  ctx.font = `900 ${fontSize}px "Space Grotesk", "Inter", Arial Black, system-ui, sans-serif`;
+  ctx.shadowColor = "rgba(18, 58, 96, 0.3)";
+  ctx.shadowBlur = 7;
+  ctx.shadowOffsetX = 0;
+  ctx.shadowOffsetY = 2;
 
   const metrics = ctx.measureText(phrase);
   const maxWidth = width * 0.9;
@@ -834,10 +838,12 @@ const HNY_FRAGMENT_SHADER = /* glsl */ `
     vec4 tex = texture2D(uMap, vUv);
     float alpha = tex.a * vAlpha;
     if (alpha < 0.03) discard;
-    // Predominantly charcoal black with subtle 3D depth shading and delicate icy-cyan/white highlights
-    vec3 charcoal = mix(vec3(0.08, 0.12, 0.18), vec3(0.04, 0.055, 0.085), vDepthShade);
-    vec3 icyCyan = vec3(0.76, 0.93, 1.0);
-    vec3 col = mix(charcoal, icyCyan, vHighlight * 0.45);
+    // Bold white (#FFFFFF) with subtle 3D depth shading and delicate icy-cyan highlights
+    vec3 backWhite = vec3(0.86, 0.94, 1.0);
+    vec3 pureWhite = vec3(1.0, 1.0, 1.0);
+    vec3 icyCyan = vec3(0.82, 0.96, 1.0);
+    vec3 baseCol = mix(backWhite, pureWhite, vDepthShade);
+    vec3 col = mix(baseCol, icyCyan, vHighlight * 0.25);
     gl_FragColor = vec4(col, alpha);
   }
 `;
@@ -932,9 +938,9 @@ const SORRY_VERTEX_SHADER = /* glsl */ `
     mvPos.xy += rotated;
     gl_Position = projectionMatrix * mvPos;
 
-    vec3 inkColor = vec3(0.04, 0.055, 0.085);
+    vec3 whiteBase = mix(vec3(0.88, 0.95, 1.0), vec3(1.0, 1.0, 1.0), clamp((pos.z + 0.35) * 1.3, 0.0, 1.0));
     float tintWave = clamp(uTint * 1.35 - distFromHeart * 0.18, 0.0, 1.0);
-    vColor = mix(inkColor, aFurColor, smoothstep(0.0, 1.0, max(tintWave, absorbEased * 0.85)));
+    vColor = mix(whiteBase, aFurColor, smoothstep(0.0, 1.0, max(tintWave, absorbEased * 0.85)));
     vAlpha = smoothstep(0.0, 1.0, localAppear) * mix(0.85, 0.98, max(formEased, inTextHold)) * (1.0 - absorbEased);
   }
 `;

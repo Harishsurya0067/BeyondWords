@@ -19,7 +19,7 @@ interface LiquidGlassWave {
   waveInfluence: number;
 }
 
-// 3 subtle, slow-moving liquid-glass wave ribbons (15-25% opacity) anchored in the lower horizon
+// 3 thinner, more transparent liquid-glass wave ribbons anchored in the lower horizon
 const LIQUID_WAVES: LiquidGlassWave[] = [
   {
     freq: 1.45,
@@ -27,12 +27,12 @@ const LIQUID_WAVES: LiquidGlassWave[] = [
     phaseOffset: 0.5,
     ampScale: 0.85,
     yOffsetRatio: 0.02,
-    fillTop: "rgba(255, 255, 255, 0.09)",
+    fillTop: "rgba(255, 255, 255, 0.045)",
     fillBottom: "rgba(144, 213, 255, 0.0)",
-    rimColor: "rgba(220, 246, 255, 0.22)",
-    rimGlow: "rgba(210, 244, 255, 0.25)",
-    rimWidth: 1.3,
-    glowBlur: 10,
+    rimColor: "rgba(220, 246, 255, 0.14)",
+    rimGlow: "rgba(210, 244, 255, 0.18)",
+    rimWidth: 0.8,
+    glowBlur: 8,
     waveInfluence: 0.65,
   },
   {
@@ -41,12 +41,12 @@ const LIQUID_WAVES: LiquidGlassWave[] = [
     phaseOffset: 2.3,
     ampScale: 1.0,
     yOffsetRatio: 0.1,
-    fillTop: "rgba(215, 243, 255, 0.11)",
+    fillTop: "rgba(215, 243, 255, 0.055)",
     fillBottom: "rgba(255, 255, 255, 0.0)",
-    rimColor: "rgba(255, 255, 255, 0.24)",
-    rimGlow: "rgba(225, 248, 255, 0.28)",
-    rimWidth: 1.5,
-    glowBlur: 12,
+    rimColor: "rgba(255, 255, 255, 0.16)",
+    rimGlow: "rgba(225, 248, 255, 0.2)",
+    rimWidth: 1.0,
+    glowBlur: 9,
     waveInfluence: 0.85,
   },
   {
@@ -55,12 +55,12 @@ const LIQUID_WAVES: LiquidGlassWave[] = [
     phaseOffset: 4.1,
     ampScale: 0.92,
     yOffsetRatio: 0.18,
-    fillTop: "rgba(255, 255, 255, 0.12)",
+    fillTop: "rgba(255, 255, 255, 0.06)",
     fillBottom: "rgba(144, 213, 255, 0.0)",
-    rimColor: "rgba(240, 250, 255, 0.2)",
-    rimGlow: "rgba(255, 255, 255, 0.22)",
-    rimWidth: 1.4,
-    glowBlur: 10,
+    rimColor: "rgba(240, 250, 255, 0.13)",
+    rimGlow: "rgba(255, 255, 255, 0.16)",
+    rimWidth: 0.9,
+    glowBlur: 8,
     waveInfluence: 1.0,
   },
 ];
