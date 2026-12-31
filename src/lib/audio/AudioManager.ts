@@ -12,6 +12,8 @@ import {
 
 const STORAGE_KEY = "apology_audio_prefs_v1";
 const CROSSFADE_SECONDS = 1.65;
+// Smooth 45% (40%+) volume decrease on the final stage so the closing song feels gentle and emotional
+const FINALE_STAGE_GAIN = 0.55;
 
 export interface AudioSnapshot extends AudioPreferences {
   unlocked: boolean;
@@ -20,6 +22,13 @@ export interface AudioSnapshot extends AudioPreferences {
 }
 
 type Listener = (snapshot: AudioSnapshot) => void;
+
+interface ActiveMusicTrack {
+  audio: HTMLAudioElement;
+  mediaSource: MediaElementAudioSourceNode;
+  gainNode: GainNode;
+  src: string;
+}
 
 class AudioManagerImpl {
   private ctx: AudioContext | null = null;
@@ -33,8 +42,7 @@ class AudioManagerImpl {
   private loadingPromises = new Map<string, Promise<AudioBuffer | null>>();
   private missingPaths = new Set<string>();
 
-  private activeMusicSource: AudioBufferSourceNode | null = null;
-  private activeMusicGain: GainNode | null = null;
+  private activeTrack: ActiveMusicTrack | null = null;
   private currentStage: MusicStage | null = null;
   private desiredStage: MusicStage | null = null;
   private musicTransitionToken = 0;
@@ -45,7 +53,6 @@ class AudioManagerImpl {
   private unlocked = false;
   private prefs: AudioPreferences = { ...DEFAULT_AUDIO_PREFS };
   private customMusicMap: MusicStageMap = {};
-  private activeMusicSrc: string | null = null;
   private listeners = new Set<Listener>();
   private prefsLoaded = false;
 
@@ -139,7 +146,8 @@ class AudioManagerImpl {
       !this.unlocked ||
       this.prefs.muted ||
       this.prefs.musicPaused ||
-      !this.activeMusicSource
+      !this.activeTrack ||
+      this.activeTrack.audio.paused
     ) {
       this.bassAvg *= 0.9;
       return { bass: 0, mid: 0, beat: 0, active: false };
@@ -250,7 +258,7 @@ class AudioManagerImpl {
       if (this.unlocked) {
         this.preloadSfx();
         if (this.desiredStage) {
-          await this.setMusicStage(this.desiredStage);
+          await this.setMusicStage(this.desiredStage, true);
         }
       }
       this.emit();
@@ -266,7 +274,7 @@ class AudioManagerImpl {
     // If a stage is currently playing and its mapped URL changed, crossfade to the new song
     if (this.currentStage && this.unlocked) {
       const nextSrc = this.getStageSrc(this.currentStage);
-      if (nextSrc !== this.activeMusicSrc) {
+      if (nextSrc !== this.activeTrack?.src) {
         void this.setMusicStage(this.currentStage, true);
       }
     }
@@ -280,14 +288,14 @@ class AudioManagerImpl {
     return MUSIC_TRACKS[stage].src;
   }
 
+  private getStageTargetGain(stage: MusicStage): number {
+    return stage === "final_surprise" ? FINALE_STAGE_GAIN : 1.0;
+  }
+
   public async setMusicStage(stage: MusicStage, forceSwitch = false): Promise<void> {
     this.desiredStage = stage;
     const targetSrc = this.getStageSrc(stage);
-
-    // Never restart if already playing this exact stage & track URL
-    if (!forceSwitch && this.currentStage === stage && this.activeMusicSource && this.activeMusicSrc === targetSrc) {
-      return;
-    }
+    const targetStageGain = this.getStageTargetGain(stage);
 
     if (!this.unlocked) {
       this.currentStage = stage;
@@ -298,56 +306,105 @@ class AudioManagerImpl {
     const ctx = this.initContext();
     if (!ctx || !this.musicBus) return;
 
-    const token = ++this.musicTransitionToken;
-    const track = MUSIC_TRACKS[stage];
-    const buffer = await this.loadBuffer(targetSrc);
+    if (ctx.state === "suspended") {
+      try {
+        await ctx.resume();
+      } catch {
+        // Ignore resume errors
+      }
+    }
 
-    // Abort if a newer stage transition started while loading
-    if (token !== this.musicTransitionToken || !buffer) return;
-
-    const now = ctx.currentTime;
-
-    // If the exact same audio URL is already playing across two consecutive stages, keep it playing seamlessly!
-    if (this.activeMusicSource && this.activeMusicSrc === targetSrc) {
+    // If the exact same audio URL is already active, keep it playing seamlessly and adjust stage gain (e.g. 45% decrease on final_surprise)
+    if (this.activeTrack && this.activeTrack.src === targetSrc) {
+      if (!forceSwitch && this.currentStage === stage && !this.activeTrack.audio.paused) {
+        return;
+      }
+      const now = ctx.currentTime;
+      this.activeTrack.gainNode.gain.cancelScheduledValues(now);
+      this.activeTrack.gainNode.gain.setValueAtTime(this.activeTrack.gainNode.gain.value, now);
+      this.activeTrack.gainNode.gain.linearRampToValueAtTime(
+        targetStageGain,
+        now + CROSSFADE_SECONDS
+      );
+      if (this.activeTrack.audio.paused && !this.prefs.musicPaused) {
+        void this.activeTrack.audio.play().catch(() => {});
+      }
       this.currentStage = stage;
       this.emit();
       return;
     }
 
-    // Crossfade out any currently playing music track cleanly
-    if (this.activeMusicGain && this.activeMusicSource) {
-      const oldGain = this.activeMusicGain;
-      const oldSource = this.activeMusicSource;
-      oldGain.gain.cancelScheduledValues(now);
-      oldGain.gain.setValueAtTime(oldGain.gain.value, now);
-      oldGain.gain.linearRampToValueAtTime(0.0001, now + CROSSFADE_SECONDS);
+    const token = ++this.musicTransitionToken;
+    const track = MUSIC_TRACKS[stage];
+
+    const audio = new Audio(targetSrc);
+    audio.crossOrigin = "anonymous";
+    audio.loop = track.loop;
+    audio.preload = "auto";
+
+    const mediaSource = ctx.createMediaElementSource(audio);
+    const newGain = ctx.createGain();
+    const now = ctx.currentTime;
+    newGain.gain.setValueAtTime(0.0001, now);
+
+    mediaSource.connect(newGain);
+    newGain.connect(this.musicBus);
+
+    try {
+      await audio.play();
+    } catch {
+      try {
+        mediaSource.disconnect();
+        newGain.disconnect();
+      } catch {
+        // Ignore cleanup errors
+      }
+      return;
+    }
+
+    // Abort if a newer different-track transition superseded this one while starting
+    if (token !== this.musicTransitionToken) {
+      try {
+        audio.pause();
+        audio.src = "";
+        mediaSource.disconnect();
+        newGain.disconnect();
+      } catch {
+        // Ignore cleanup errors
+      }
+      return;
+    }
+
+    // Crossfade out previous active track
+    if (this.activeTrack) {
+      const oldTrack = this.activeTrack;
+      const fadeNow = ctx.currentTime;
+      oldTrack.gainNode.gain.cancelScheduledValues(fadeNow);
+      oldTrack.gainNode.gain.setValueAtTime(oldTrack.gainNode.gain.value, fadeNow);
+      oldTrack.gainNode.gain.linearRampToValueAtTime(0.0001, fadeNow + CROSSFADE_SECONDS);
       window.setTimeout(() => {
         try {
-          oldSource.stop();
-          oldSource.disconnect();
-          oldGain.disconnect();
+          oldTrack.audio.pause();
+          oldTrack.audio.src = "";
+          oldTrack.mediaSource.disconnect();
+          oldTrack.gainNode.disconnect();
         } catch {
           // Ignore already stopped nodes
         }
       }, CROSSFADE_SECONDS * 1000 + 120);
     }
 
-    // Start new track with smooth fade-in
-    const newSource = ctx.createBufferSource();
-    newSource.buffer = buffer;
-    newSource.loop = track.loop;
+    const fadeInNow = ctx.currentTime;
+    newGain.gain.cancelScheduledValues(fadeInNow);
+    newGain.gain.setValueAtTime(0.0001, fadeInNow);
+    newGain.gain.linearRampToValueAtTime(targetStageGain, fadeInNow + CROSSFADE_SECONDS);
 
-    const newGain = ctx.createGain();
-    newGain.gain.setValueAtTime(0.0001, now);
-    newGain.gain.linearRampToValueAtTime(1.0, now + CROSSFADE_SECONDS);
-
-    newSource.connect(newGain);
-    newGain.connect(this.musicBus);
-    newSource.start(now);
-
-    this.activeMusicSource = newSource;
-    this.activeMusicGain = newGain;
-    this.activeMusicSrc = targetSrc;
+    this.activeTrack = {
+      audio,
+      mediaSource,
+      gainNode: newGain,
+      src: targetSrc,
+    };
     this.currentStage = stage;
     this.emit();
   }
@@ -416,6 +473,13 @@ class AudioManagerImpl {
   public toggleMusic(): void {
     this.ensurePrefsLoaded();
     this.prefs.musicPaused = !this.prefs.musicPaused;
+    if (this.activeTrack) {
+      if (this.prefs.musicPaused) {
+        this.activeTrack.audio.pause();
+      } else {
+        void this.activeTrack.audio.play().catch(() => {});
+      }
+    }
     this.applyBusGains();
     this.savePrefs();
     this.emit();
@@ -445,10 +509,16 @@ class AudioManagerImpl {
   }
 
   public dispose(): void {
-    try {
-      this.activeMusicSource?.stop();
-    } catch {
-      // Ignore
+    if (this.activeTrack) {
+      try {
+        this.activeTrack.audio.pause();
+        this.activeTrack.audio.src = "";
+        this.activeTrack.mediaSource.disconnect();
+        this.activeTrack.gainNode.disconnect();
+      } catch {
+        // Ignore
+      }
+      this.activeTrack = null;
     }
     this.activeSfxVoices.forEach((v) => {
       try {
