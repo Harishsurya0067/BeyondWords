@@ -100,3 +100,15 @@ model CustomSong {
   data      Bytes
   createdAt DateTime @default(now())
 }
+
+model CustomPhoto {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  caption   String?  @db.Text
+  mimeType  String
+  data      Bytes
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([order, createdAt])
+}

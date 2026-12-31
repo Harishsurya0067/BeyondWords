@@ -2,8 +2,8 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Send, Loader2, RotateCcw, Sparkles, ArrowRight } from "lucide-react";
-import type { ClosingConfigDTO, QuestionDTO } from "@/lib/types";
+import { Send, Loader2, RotateCcw, Sparkles, ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
+import type { ClosingConfigDTO, PhotoDTO, QuestionDTO } from "@/lib/types";
 import { HappyFaceIcon, HappyReactionCat, SadReactionCat } from "./FaceBadges";
 import { EscapingNoButton } from "./EscapingNoButton";
 import { audioManager } from "@/lib/audio/AudioManager";
@@ -297,18 +297,62 @@ export function QuestionOverlay({
 
 interface FinaleOverlayProps {
   closing: ClosingConfigDTO;
+  photos?: PhotoDTO[];
   onReplay: () => void;
 }
 
-export function FinaleOverlay({ closing, onReplay }: FinaleOverlayProps) {
+export function FinaleOverlay({ closing, photos = [], onReplay }: FinaleOverlayProps) {
+  const [photoIdx, setPhotoIdx] = useState(0);
+  const activePhoto = photos.length > 0 ? photos[photoIdx % photos.length] : null;
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 28, scale: 0.96 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ delay: 0.9, duration: 1.0, ease: [0.22, 1, 0.36, 1] }}
-      className="fixed inset-x-0 bottom-[3vh] sm:bottom-[6vh] z-20 flex flex-col items-center px-4 sm:px-6 pointer-events-none"
+      className="fixed inset-x-0 bottom-[3vh] sm:bottom-[5vh] z-20 flex flex-col items-center px-4 sm:px-6 pointer-events-none"
     >
-      <div className="sky-glass pointer-events-auto max-w-[650px] w-full rounded-[24px] sm:rounded-[30px] px-5 py-5 sm:px-9 sm:py-7 text-center overflow-visible">
+      <div className="sky-glass pointer-events-auto max-w-[650px] w-full rounded-[24px] sm:rounded-[30px] px-5 py-5 sm:px-9 sm:py-6 text-center overflow-visible">
+        {activePhoto && (
+          <div className="mb-4 relative mx-auto max-w-[260px] sm:max-w-[300px]">
+            <div className="overflow-hidden rounded-2xl border-2 border-white/85 bg-white/60 shadow-[0_10px_28px_rgba(11,14,20,0.12)]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={activePhoto.url}
+                alt={activePhoto.caption || "Memory"}
+                className="max-h-[190px] w-full object-cover"
+              />
+              {activePhoto.caption && (
+                <p className="px-3 py-1.5 text-xs font-medium text-[#0b0e14]/80 bg-white/75">
+                  {activePhoto.caption}
+                </p>
+              )}
+            </div>
+            {photos.length > 1 && (
+              <div className="mt-2 flex items-center justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPhotoIdx((i) => (i - 1 + photos.length) % photos.length)}
+                  aria-label="Previous photo"
+                  className="flex h-6 w-6 items-center justify-center rounded-full bg-white/75 hover:bg-white text-[#0b0e14] shadow-sm transition cursor-pointer"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+                <span className="text-[11px] font-medium text-[#0b0e14]/60">
+                  {(photoIdx % photos.length) + 1} / {photos.length}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPhotoIdx((i) => (i + 1) % photos.length)}
+                  aria-label="Next photo"
+                  className="flex h-6 w-6 items-center justify-center rounded-full bg-white/75 hover:bg-white text-[#0b0e14] shadow-sm transition cursor-pointer"
+                >
+                  <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              </div>
+            )}
+          </div>
+        )}
         <div className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-[#ff4f97]/12 px-3 py-1 text-[11px] font-semibold tracking-[0.16em] uppercase text-[#b81d60]">
           <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
           <span>New Year Wish</span>

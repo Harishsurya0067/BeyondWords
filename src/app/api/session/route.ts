@@ -53,7 +53,7 @@ export async function GET(req: NextRequest) {
       createdNew = true;
     }
 
-    const [questions, configRows] = await Promise.all([
+    const [questions, configRows, photoRows] = await Promise.all([
       prisma.question.findMany({
         where: { isActive: true },
         orderBy: { order: "asc" },
@@ -71,6 +71,10 @@ export async function GET(req: NextRequest) {
             in: ["closing_title", "closing_message", "closing_signature", "music_stage_map"],
           },
         },
+      }),
+      prisma.customPhoto.findMany({
+        orderBy: [{ order: "asc" }, { createdAt: "asc" }],
+        select: { id: true, name: true, caption: true },
       }),
     ]);
 
@@ -105,6 +109,12 @@ export async function GET(req: NextRequest) {
       })),
       closing: mapConfigRows(configRows),
       musicMap,
+      photos: photoRows.map((p) => ({
+        id: p.id,
+        name: p.name,
+        caption: p.caption,
+        url: `/api/photos/${encodeURIComponent(p.name)}`,
+      })),
       restored: !createdNew,
     });
 

@@ -7,6 +7,7 @@ import { DatabaseZap, ArrowRight } from "lucide-react";
 import type {
   AnswerDTO,
   ClosingConfigDTO,
+  PhotoDTO,
   QuestionDTO,
   VisitorSessionPayload,
 } from "@/lib/types";
@@ -30,6 +31,7 @@ export function ExperienceClient() {
   const [questions, setQuestions] = useState<QuestionDTO[]>([]);
   const [answers, setAnswers] = useState<AnswerDTO[]>([]);
   const [closing, setClosing] = useState<ClosingConfigDTO | null>(null);
+  const [photos, setPhotos] = useState<PhotoDTO[]>([]);
   const [isCompleted, setIsCompleted] = useState(false);
   const [dbError, setDbError] = useState<string | null>(null);
 
@@ -92,6 +94,7 @@ export function ExperienceClient() {
         setQuestions(payload.questions);
         setAnswers(payload.answers);
         setClosing(payload.closing);
+        setPhotos(payload.photos || []);
         setIsCompleted(payload.session.isCompleted);
 
         if (payload.session.isCompleted) {
@@ -346,7 +349,7 @@ export function ExperienceClient() {
       {/* Emotional Final Surprise Overlay */}
       <AnimatePresence>
         {stage === "final_surprise" && closing && (
-          <FinaleOverlay closing={closing} onReplay={handleReplay} />
+          <FinaleOverlay closing={closing} photos={photos} onReplay={handleReplay} />
         )}
       </AnimatePresence>
     </main>

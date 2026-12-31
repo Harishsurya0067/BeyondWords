@@ -28,6 +28,13 @@ export interface ClosingConfigDTO {
   signature: string;
 }
 
+export interface PhotoDTO {
+  id: string;
+  name: string;
+  caption: string | null;
+  url: string;
+}
+
 export interface VisitorSessionPayload {
   session: {
     id: string;
@@ -40,6 +47,7 @@ export interface VisitorSessionPayload {
   answers: AnswerDTO[];
   closing: ClosingConfigDTO;
   musicMap?: MusicStageMap;
+  photos?: PhotoDTO[];
 }
 
 export interface AdminStatsDTO {

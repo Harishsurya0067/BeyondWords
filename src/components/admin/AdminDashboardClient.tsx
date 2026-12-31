@@ -25,12 +25,14 @@ import {
   X,
   Music2,
   Upload,
+  Image as ImageIcon,
 } from "lucide-react";
 import { MUSIC_STAGE_ORDER, type MusicStage } from "@/lib/audio/audioConfig";
 import type {
   AdminSessionDetailDTO,
   AdminStatsDTO,
   ClosingConfigDTO,
+  PhotoDTO,
   QuestionTypeDTO,
 } from "@/lib/types";
 
@@ -66,7 +68,7 @@ function formatDateTime(iso: string | null): string {
 
 export function AdminDashboardClient({ admin }: AdminDashboardClientProps) {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<"sessions" | "answers" | "settings" | "songs">("sessions");
+  const [activeTab, setActiveTab] = useState<"sessions" | "answers" | "settings" | "songs" | "photos">("sessions");
 
   const [stats, setStats] = useState<AdminStatsDTO | null>(null);
   const [sessions, setSessions] = useState<AdminSessionDetailDTO[]>([]);
@@ -106,6 +108,12 @@ export function AdminDashboardClient({ admin }: AdminDashboardClientProps) {
   const [uploadingSong, setUploadingSong] = useState(false);
   const [savingMusicMap, setSavingMusicMap] = useState(false);
   const [songNotice, setSongNotice] = useState<{ text: string; isError?: boolean } | null>(null);
+
+  // Photos state
+  const [photos, setPhotos] = useState<PhotoDTO[]>([]);
+  const [photoCaption, setPhotoCaption] = useState("");
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [photoNotice, setPhotoNotice] = useState<{ text: string; isError?: boolean } | null>(null);
 
   const fetchSessions = useCallback(async () => {
     setLoading(true);
@@ -166,6 +174,17 @@ export function AdminDashboardClient({ admin }: AdminDashboardClientProps) {
     }
   }, []);
 
+  const fetchPhotos = useCallback(async () => {
+    try {
+      const res = await fetch("/api/admin/photos", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      setPhotos(data.photos || []);
+    } catch {
+      // ignore
+    }
+  }, []);
+
   useEffect(() => {
     fetchSessions();
   }, [fetchSessions]);
@@ -173,7 +192,49 @@ export function AdminDashboardClient({ admin }: AdminDashboardClientProps) {
   useEffect(() => {
     fetchConfig();
     fetchSongs();
-  }, [fetchConfig, fetchSongs]);
+    fetchPhotos();
+  }, [fetchConfig, fetchSongs, fetchPhotos]);
+
+  const handleUploadPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setUploadingPhoto(true);
+    setPhotoNotice(null);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      if (photoCaption.trim()) {
+        form.append("caption", photoCaption.trim());
+      }
+      const res = await fetch("/api/admin/photos", { method: "POST", body: form });
+      const data = await res.json();
+      if (!res.ok) {
+        setPhotoNotice({ text: data?.error || "Photo upload failed.", isError: true });
+      } else {
+        setPhotoCaption("");
+        setPhotoNotice({ text: `Uploaded "${data.photo.name}". It will appear in the Final Surprise!` });
+        await fetchPhotos();
+      }
+    } catch {
+      setPhotoNotice({ text: "Network error while uploading photo.", isError: true });
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
+  const handleDeletePhoto = async (photo: PhotoDTO) => {
+    setPhotoNotice(null);
+    const res = await fetch(`/api/admin/photos?id=${encodeURIComponent(photo.id)}`, {
+      method: "DELETE",
+    });
+    if (res.ok) {
+      setPhotoNotice({ text: `Deleted "${photo.name}".` });
+      await fetchPhotos();
+    } else {
+      setPhotoNotice({ text: "Failed to delete photo.", isError: true });
+    }
+  };
 
   const flattenedAnswers = useMemo(() => {
     return sessions
@@ -482,6 +543,7 @@ export function AdminDashboardClient({ admin }: AdminDashboardClientProps) {
                 { id: "answers", label: "All Answers" },
                 { id: "settings", label: "Message & Questions" },
                 { id: "songs", label: "Background Songs" },
+                { id: "photos", label: "Photos" },
               ] as const
             ).map((tab) => (
               <button
@@ -1131,6 +1193,98 @@ export function AdminDashboardClient({ admin }: AdminDashboardClientProps) {
                 <span>{savingMusicMap ? "Saving..." : "Save Song Selection"}</span>
               </button>
             </div>
+          </div>
+        )}
+
+        {/* TAB: PHOTOS */}
+        {activeTab === "photos" && (
+          <div className="rounded-2xl bg-white border border-[#0b0e14]/8 p-6 shadow-sm space-y-5">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <h2 className="font-display text-lg font-bold flex items-center gap-2">
+                  <ImageIcon className="w-4 h-4 text-[#ff4f97]" aria-hidden="true" />
+                  <span>Your Photos</span>
+                </h2>
+                <p className="text-xs text-[#0b0e14]/55 mt-0.5">
+                  Upload photos (JPG, PNG, WEBP, GIF — up to 10 MB) to show with your Final Surprise message.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 rounded-xl bg-[#f4f9fd] p-4 border border-[#0b0e14]/8">
+              <input
+                type="text"
+                value={photoCaption}
+                onChange={(e) => setPhotoCaption(e.target.value)}
+                placeholder="Optional caption for this photo..."
+                maxLength={300}
+                className="flex-1 min-w-[220px] rounded-xl bg-white px-3.5 py-2 text-xs border border-[#0b0e14]/12 focus:outline-none focus:ring-2 focus:ring-[#90D5FF]"
+              />
+              <label className="inline-flex items-center gap-1.5 rounded-xl bg-[#0b0e14] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1a2436] transition cursor-pointer shrink-0">
+                {uploadingPhoto ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+                )}
+                <span>{uploadingPhoto ? "Uploading..." : "Upload Photo"}</span>
+                <input
+                  type="file"
+                  accept=".jpg,.jpeg,.png,.webp,.gif,image/*"
+                  disabled={uploadingPhoto}
+                  onChange={handleUploadPhoto}
+                  className="sr-only"
+                />
+              </label>
+            </div>
+
+            {photoNotice && (
+              <p
+                className={[
+                  "text-xs font-medium",
+                  photoNotice.isError ? "text-[#b81d60]" : "text-emerald-700",
+                ].join(" ")}
+              >
+                {photoNotice.text}
+              </p>
+            )}
+
+            {photos.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-[#0b0e14]/15 py-12 text-center text-xs text-[#0b0e14]/50">
+                No photos uploaded yet. Upload your first photo above!
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+                {photos.map((photo) => (
+                  <div
+                    key={photo.id}
+                    className="group relative rounded-xl overflow-hidden border border-[#0b0e14]/10 bg-[#f4f9fd]"
+                  >
+                    <div className="aspect-square w-full overflow-hidden bg-white">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={photo.url}
+                        alt={photo.caption || photo.name}
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+                    <div className="p-2.5 flex items-start justify-between gap-2">
+                      <p className="text-[11px] text-[#0b0e14]/75 line-clamp-2 min-w-0">
+                        {photo.caption || photo.name}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => handleDeletePhoto(photo)}
+                        title="Delete photo"
+                        aria-label={`Delete ${photo.name}`}
+                        className="p-1 rounded-lg text-[#0b0e14]/50 hover:text-[#b81d60] hover:bg-white transition cursor-pointer shrink-0"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
       </main>
