@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Send, Loader2, RotateCcw, Sparkles } from "lucide-react";
+import { Send, Loader2, RotateCcw, Sparkles, ArrowRight } from "lucide-react";
 import type { ClosingConfigDTO, QuestionDTO } from "@/lib/types";
 import { HappyFaceIcon, HappyReactionCat, SadReactionCat } from "./FaceBadges";
 import { EscapingNoButton } from "./EscapingNoButton";
@@ -16,6 +16,7 @@ interface QuestionOverlayProps {
   errorMessage: string | null;
   onSubmitYesNo: (choice: "YES", comment?: string) => void;
   onSubmitOpenEnded: (text: string) => void;
+  onViewOnlyNext: () => void;
 }
 
 export function QuestionOverlay({
@@ -26,6 +27,7 @@ export function QuestionOverlay({
   errorMessage,
   onSubmitYesNo,
   onSubmitOpenEnded,
+  onViewOnlyNext,
 }: QuestionOverlayProps) {
   const [draft, setDraft] = useState("");
   const [localError, setLocalError] = useState<string | null>(null);
@@ -166,6 +168,21 @@ export function QuestionOverlay({
                   resetKey={question.id}
                   onDodgingChange={setNoDodging}
                 />
+
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onMouseEnter={() => void audioManager.playSfx("button_hover")}
+                  onClick={() => {
+                    void audioManager.playSfx("question_transition");
+                    onViewOnlyNext();
+                  }}
+                  title="Continue animation flow without replying"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-full bg-white/60 hover:bg-white/88 px-4 py-2 text-xs font-semibold text-[#0b0e14]/75 hover:text-[#0b0e14] border border-white/80 shadow-sm transition cursor-pointer disabled:opacity-50"
+                >
+                  <span>Just View</span>
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
               </div>
 
               {activeError && (
@@ -209,24 +226,41 @@ export function QuestionOverlay({
                   {draft.length > 0 ? `${draft.length.toLocaleString()} characters · Ctrl+Enter to send` : "Take your time. Line breaks are preserved."}
                 </span>
 
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  onMouseEnter={() => void audioManager.playSfx("button_hover")}
-                  className="yes-capsule inline-flex items-center justify-center gap-2 rounded-full px-5 py-2 text-sm font-semibold cursor-pointer disabled:opacity-65 disabled:cursor-wait shrink-0"
-                >
-                  {submitting ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                      <span>Saving...</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>{currentIndex === totalQuestions - 1 ? "Send My Heart" : "Submit"}</span>
-                      <Send className="w-3.5 h-3.5" aria-hidden="true" />
-                    </>
-                  )}
-                </button>
+                <div className="flex items-center gap-2.5 shrink-0">
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onMouseEnter={() => void audioManager.playSfx("button_hover")}
+                    onClick={() => {
+                      void audioManager.playSfx("question_transition");
+                      onViewOnlyNext();
+                    }}
+                    title="Continue animation flow without replying"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-full bg-white/60 hover:bg-white/88 px-4 py-2 text-xs font-semibold text-[#0b0e14]/75 hover:text-[#0b0e14] border border-white/80 shadow-sm transition cursor-pointer disabled:opacity-50"
+                  >
+                    <span>Just View</span>
+                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  </button>
+
+                  <button
+                    type="submit"
+                    disabled={submitting}
+                    onMouseEnter={() => void audioManager.playSfx("button_hover")}
+                    className="yes-capsule inline-flex items-center justify-center gap-2 rounded-full px-5 py-2 text-sm font-semibold cursor-pointer disabled:opacity-65 disabled:cursor-wait shrink-0"
+                  >
+                    {submitting ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                        <span>Saving...</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>{currentIndex === totalQuestions - 1 ? "Send My Heart" : "Submit"}</span>
+                        <Send className="w-3.5 h-3.5" aria-hidden="true" />
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
 
               {activeError && (

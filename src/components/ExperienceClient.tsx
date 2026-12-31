@@ -41,6 +41,7 @@ export function ExperienceClient() {
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [viewedQuestionIds, setViewedQuestionIds] = useState<Set<string>>(() => new Set());
 
   const happyPulseRef = useRef(0);
 
@@ -124,9 +125,11 @@ export function ExperienceClient() {
 
   const currentQuestionIndex = useMemo(() => {
     if (questions.length === 0) return -1;
-    const idx = questions.findIndex((q) => !answeredQuestionIds.has(q.id));
+    const idx = questions.findIndex(
+      (q) => !answeredQuestionIds.has(q.id) && !viewedQuestionIds.has(q.id)
+    );
     return idx === -1 ? questions.length - 1 : idx;
-  }, [questions, answeredQuestionIds]);
+  }, [questions, answeredQuestionIds, viewedQuestionIds]);
 
   const currentQuestion =
     currentQuestionIndex >= 0 && currentQuestionIndex < questions.length
@@ -194,7 +197,23 @@ export function ExperienceClient() {
     }
   };
 
+  const handleViewOnlyNext = () => {
+    if (!currentQuestion || submitting) return;
+    happyPulseRef.current = 0.65;
+    const nextViewed = new Set(viewedQuestionIds);
+    nextViewed.add(currentQuestion.id);
+    setViewedQuestionIds(nextViewed);
+
+    const hasRemaining = questions.some(
+      (q) => !answeredQuestionIds.has(q.id) && !nextViewed.has(q.id)
+    );
+    if (!hasRemaining) {
+      setStage("final_surprise");
+    }
+  };
+
   const handleReplay = () => {
+    setViewedQuestionIds(new Set());
     setStage("intro");
     setReplaySignal((n) => n + 1);
   };
@@ -313,6 +332,7 @@ export function ExperienceClient() {
               onSubmitOpenEnded={(text) =>
                 handleSubmitAnswer({ textAnswer: text })
               }
+              onViewOnlyNext={handleViewOnlyNext}
             />
           )}
       </AnimatePresence>
