@@ -10,6 +10,7 @@ datasource db {
 enum QuestionType {
   YES_NO
   OPEN_ENDED
+  VIEW_ONLY
 }
 
 enum YesNoChoice {

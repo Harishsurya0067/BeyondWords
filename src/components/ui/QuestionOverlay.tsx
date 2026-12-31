@@ -109,7 +109,22 @@ export function QuestionOverlay({
             {question.text}
           </h2>
 
-          {question.type === "YES_NO" ? (
+          {question.type === "VIEW_ONLY" ? (
+            <div className="mt-6 flex flex-col items-center gap-3">
+              <button
+                type="button"
+                onMouseEnter={() => void audioManager.playSfx("button_hover")}
+                onClick={() => {
+                  void audioManager.playSfx("question_transition");
+                  onViewOnlyNext();
+                }}
+                className="yes-capsule inline-flex items-center justify-center gap-2 rounded-full px-6 py-2.5 text-sm font-semibold cursor-pointer"
+              >
+                <span>{currentIndex === totalQuestions - 1 ? "Continue" : "Next"}</span>
+                <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+          ) : question.type === "YES_NO" ? (
             <div className="mt-4 flex flex-col items-center gap-3">
               {/* Optional comment box for YES/NO questions */}
               <div className="w-full text-left">

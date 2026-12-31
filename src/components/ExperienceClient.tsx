@@ -186,7 +186,13 @@ export function ExperienceClient() {
         return [...filtered, savedAnswer];
       });
 
-      if (updatedCompleted) {
+      const nextAnsweredIds = new Set(answeredQuestionIds);
+      nextAnsweredIds.add(savedAnswer.questionId);
+      const hasRemaining = questions.some(
+        (q) => !nextAnsweredIds.has(q.id) && !viewedQuestionIds.has(q.id)
+      );
+
+      if (updatedCompleted && !hasRemaining) {
         setIsCompleted(true);
         setStage("final_surprise");
       }

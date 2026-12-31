@@ -6,7 +6,7 @@ import { getAuthenticatedAdmin } from "@/lib/auth";
 
 const createQuestionSchema = z.object({
   text: z.string().trim().min(1).max(1000),
-  type: z.enum(["YES_NO", "OPEN_ENDED"]),
+  type: z.enum(["YES_NO", "OPEN_ENDED", "VIEW_ONLY"]),
   order: z.number().int().min(1).max(999).optional(),
   isActive: z.boolean().optional(),
 });
@@ -14,7 +14,7 @@ const createQuestionSchema = z.object({
 const patchQuestionSchema = z.object({
   id: z.string().min(1),
   text: z.string().trim().min(1).max(1000).optional(),
-  type: z.enum(["YES_NO", "OPEN_ENDED"]).optional(),
+  type: z.enum(["YES_NO", "OPEN_ENDED", "VIEW_ONLY"]).optional(),
   isActive: z.boolean().optional(),
   order: z.number().int().min(1).max(999).optional(),
 });

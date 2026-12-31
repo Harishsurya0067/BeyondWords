@@ -863,6 +863,7 @@ export function AdminDashboardClient({ admin }: AdminDashboardClientProps) {
                             >
                               <option value="YES_NO">YES / NO</option>
                               <option value="OPEN_ENDED">Open-Ended (Paragraph)</option>
+                              <option value="VIEW_ONLY">Just View (No Reply)</option>
                             </select>
                             <div className="flex items-center gap-1.5">
                               <button
@@ -889,7 +890,7 @@ export function AdminDashboardClient({ admin }: AdminDashboardClientProps) {
                         <div className="flex items-start justify-between gap-3">
                           <div className="space-y-1 min-w-0">
                             <span className="text-[10px] font-bold uppercase tracking-wider text-[#0b0e14]/50">
-                              #{q.order} · {q.type === "YES_NO" ? "YES/NO" : "Written"}
+                              #{q.order} · {q.type === "YES_NO" ? "YES/NO" : q.type === "VIEW_ONLY" ? "Just View" : "Written"}
                             </span>
                             <p className="text-xs leading-snug text-[#0b0e14] break-words">{q.text}</p>
                           </div>
@@ -963,6 +964,7 @@ export function AdminDashboardClient({ admin }: AdminDashboardClientProps) {
                   >
                     <option value="OPEN_ENDED">Open-Ended (Paragraph)</option>
                     <option value="YES_NO">YES / NO</option>
+                    <option value="VIEW_ONLY">Just View (No Reply)</option>
                   </select>
                   <button
                     type="submit"

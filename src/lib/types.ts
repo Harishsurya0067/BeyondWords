@@ -1,6 +1,6 @@
 import type { MusicStageMap } from "@/lib/audio/audioConfig";
 
-export type QuestionTypeDTO = "YES_NO" | "OPEN_ENDED";
+export type QuestionTypeDTO = "YES_NO" | "OPEN_ENDED" | "VIEW_ONLY";
 export type YesNoChoiceDTO = "YES" | "NO";
 
 export interface QuestionDTO {

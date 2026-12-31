@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
       prisma.question.findMany({
         where: { isActive: true },
         orderBy: { order: "asc" },
-        select: { id: true, order: true },
+        select: { id: true, order: true, type: true },
       }),
     ]);
 
@@ -128,9 +128,12 @@ export async function POST(req: NextRequest) {
         select: { questionId: true },
       });
       const answeredIds = new Set(answeredRows.map((a) => a.questionId));
+      const answerableQuestions = allActiveQuestions.filter(
+        (q) => q.type !== QuestionType.VIEW_ONLY
+      );
       const allAnswered =
-        allActiveQuestions.length > 0 &&
-        allActiveQuestions.every((q) => answeredIds.has(q.id));
+        answerableQuestions.length > 0 &&
+        answerableQuestions.every((q) => answeredIds.has(q.id));
 
       const questionIdx = allActiveQuestions.findIndex(
         (q) => q.id === question.id
