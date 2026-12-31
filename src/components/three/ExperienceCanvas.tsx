@@ -159,7 +159,7 @@ function createWordTexture(
   ctx.fillStyle = color;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.font = `900 ${fontSize}px "Space Grotesk", "Inter", Arial Black, system-ui, sans-serif`;
+  ctx.font = `500 ${fontSize}px "Space Grotesk", "Inter", system-ui, sans-serif`;
   ctx.shadowColor = "rgba(18, 58, 96, 0.3)";
   ctx.shadowBlur = 7;
   ctx.shadowOffsetX = 0;
@@ -770,7 +770,7 @@ const HNY_VERTEX_SHADER = /* glsl */ `
     float localDissolve = clamp((uDissolve - aDelay * 0.35) / max(0.001, 1.0 - aDelay * 0.35), 0.0, 1.0);
     float dissolveEased = easeInOutCubic(localDissolve);
 
-    float driftAmp = mix(0.95, 0.025, formEased);
+    float driftAmp = mix(0.95, 0.06, formEased);
     vec3 drift = vec3(
       sin(uTime * aSpeed * 0.65 + aPhase) * 0.8 + cos(uTime * 0.3 + aPhase * 1.7) * 0.35,
       cos(uTime * aSpeed * 0.55 + aPhase * 1.3) * 0.55,
@@ -802,10 +802,11 @@ const HNY_VERTEX_SHADER = /* glsl */ `
       pos = mix(pos, orbitPos, smoothstep(0.0, 1.0, uFinaleOrbit));
     }
 
-    float tilt = (1.0 - formEased) * sin(uTime * aSpeed + aPhase) * 0.42 + dissolveEased * aDelay * 1.2;
+    float tilt = mix(sin(uTime * aSpeed + aPhase) * 0.44, sin(uTime * aSpeed * 1.2 + aPhase) * 0.085, formEased) + dissolveEased * aDelay * 1.2;
     float ct = cos(tilt);
     float st = sin(tilt);
-    vec2 localQuad = position.xy * aScale * mix(1.48, 0.66, formEased) * (1.0 - 0.15 * dissolveEased);
+    float flexBreath = 1.0 + 0.07 * sin(uTime * aSpeed * 1.4 + aPhase);
+    vec2 localQuad = position.xy * aScale * mix(1.48, 0.66, formEased) * flexBreath * (1.0 - 0.15 * dissolveEased);
     if (uFinaleOrbit > 0.001) localQuad *= mix(1.0, 1.1, uFinaleOrbit);
     vec2 rotated = vec2(localQuad.x * ct - localQuad.y * st, localQuad.x * st + localQuad.y * ct);
 
@@ -903,7 +904,7 @@ const SORRY_VERTEX_SHADER = /* glsl */ `
     );
 
     float inTextHold = textFormEased * (1.0 - disperseEased);
-    float idleDrift = mix(1.0, 0.025, max(formEased, inTextHold));
+    float idleDrift = mix(1.0, 0.055, max(formEased, inTextHold));
     vec3 drift = vec3(
       sin(uTime * aSpeed * 0.8 + aPhase) * 1.05,
       cos(uTime * aSpeed * 0.65 + aPhase * 1.5) * 0.75,
@@ -927,10 +928,11 @@ const SORRY_VERTEX_SHADER = /* glsl */ `
     pos.xy += cDirS * cInfS * mix(0.95, 0.38, max(formEased, inTextHold));
     pos.z += cInfS * 0.42;
 
-    float tilt = mix(sin(uTime * aSpeed + aPhase) * 0.48, 0.0, max(formEased, inTextHold));
+    float tilt = mix(sin(uTime * aSpeed + aPhase) * 0.48, sin(uTime * aSpeed * 1.15 + aPhase) * 0.08, max(formEased, inTextHold));
     float ct = cos(tilt);
     float st = sin(tilt);
-    float sizeFactor = mix(1.6, 0.92, max(formEased, inTextHold * 0.88)) * (1.0 - absorbEased * 0.82);
+    float flexBreathS = 1.0 + 0.065 * sin(uTime * aSpeed * 1.35 + aPhase);
+    float sizeFactor = mix(1.6, 0.92, max(formEased, inTextHold * 0.88)) * flexBreathS * (1.0 - absorbEased * 0.82);
     vec2 localQuad = position.xy * aScale * sizeFactor;
     vec2 rotated = vec2(localQuad.x * ct - localQuad.y * st, localQuad.x * st + localQuad.y * ct);
 
