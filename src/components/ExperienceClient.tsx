@@ -18,7 +18,7 @@ import { audioManager } from "@/lib/audio/AudioManager";
 const ExperienceCanvas = dynamic(() => import("./three/ExperienceCanvas"), {
   ssr: false,
   loading: () => (
-    <div className="fixed inset-0 bg-[#90D5FF]" aria-hidden="true" />
+    <div className="fixed inset-0 bg-[#1D132F]" aria-hidden="true" />
   ),
 });
 
@@ -198,7 +198,7 @@ export function ExperienceClient() {
   };
 
   return (
-    <main className="relative w-full h-[100dvh] overflow-hidden bg-[#90D5FF]">
+    <main className="relative w-full h-[100dvh] overflow-hidden bg-[#1D132F]">
       {/* Seamless Full-Screen 3D WebGL World */}
       {mounted && (
         <ExperienceCanvas
