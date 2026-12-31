@@ -38,7 +38,7 @@ export default function RootLayout({
       lang="en"
       className={`${inter.variable} ${spaceGrotesk.variable} ${playfair.variable}`}
     >
-      <body className="font-sans-body bg-[#1D132F] text-[#0B0E14] overflow-x-hidden">
+      <body className="font-sans-body bg-[#90D5FF] text-[#0B0E14] overflow-x-hidden">
         {children}
       </body>
     </html>
