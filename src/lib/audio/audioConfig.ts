@@ -5,6 +5,7 @@ export type MusicStage =
   | "panda_transformation"
   | "panda_appearance"
   | "questions"
+  | "questions_after_23"
   | "final_surprise";
 
 export type SfxId =
@@ -41,7 +42,8 @@ export const MUSIC_STAGE_ORDER: Array<{ id: MusicStage; title: string; descripti
   { id: "sorry_animation", title: "SORRY Animation", description: "Swirling SORRY words" },
   { id: "panda_transformation", title: "Red Panda Transformation", description: "Words morphing into fur" },
   { id: "panda_appearance", title: "Red Panda Appearance", description: "Red panda holding SORRY sign" },
-  { id: "questions", title: "Question Interface", description: "While she answers questions" },
+  { id: "questions", title: "Question Interface (Questions #1–23)", description: "While she answers questions 1 to 23" },
+  { id: "questions_after_23", title: "Question Interface (After #23)", description: "Plays automatically from question #24 onwards" },
   { id: "final_surprise", title: "Final Surprise", description: "Closing message & celebration" },
 ];
 
@@ -86,6 +88,12 @@ export const MUSIC_TRACKS: Record<MusicStage, MusicTrackConfig> = {
   questions: {
     id: "questions",
     label: "Calm Emotional Piano",
+    src: "/audio/music/questions.wav",
+    loop: true,
+  },
+  questions_after_23: {
+    id: "questions_after_23",
+    label: "Deep Heartfelt Piano",
     src: "/audio/music/questions.wav",
     loop: true,
   },

@@ -27,6 +27,7 @@ const stageMapSchema = z.record(
     "panda_transformation",
     "panda_appearance",
     "questions",
+    "questions_after_23",
     "final_surprise",
   ]),
   z.string().min(1).max(300)
@@ -96,6 +97,10 @@ export async function GET() {
       panda_transformation: musicMap.panda_transformation || MUSIC_TRACKS.panda_transformation.src,
       panda_appearance: musicMap.panda_appearance || MUSIC_TRACKS.panda_appearance.src,
       questions: musicMap.questions || MUSIC_TRACKS.questions.src,
+      questions_after_23:
+        musicMap.questions_after_23 ||
+        musicMap.questions ||
+        MUSIC_TRACKS.questions_after_23.src,
       final_surprise: musicMap.final_surprise || MUSIC_TRACKS.final_surprise.src,
     };
 

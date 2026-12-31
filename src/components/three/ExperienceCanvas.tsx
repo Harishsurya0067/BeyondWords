@@ -106,6 +106,7 @@ export interface ChoreographyState {
 
 interface ExperienceCanvasProps {
   stage: ExperienceStage;
+  currentQuestionIndex?: number;
   isRestoredPartial: boolean;
   happyPulseRef: React.MutableRefObject<number>;
   skipSignal: number;
@@ -1716,6 +1717,7 @@ function CameraRig({ choreography }: { choreography: React.MutableRefObject<Chor
 
 function SceneController({
   stage,
+  currentQuestionIndex = 0,
   isRestoredPartial,
   happyPulseRef,
   skipSignal,
@@ -1753,16 +1755,16 @@ function SceneController({
         hnyAppear: 0,
         hnyForm: 1,
         hnyDissolve: 1,
-        sorryAppear: 1,
-        sorryTextForm: 1,
-        sorryTextDisperse: 1,
-        sorryForm: 1,
-        sorryTint: 1,
-        sorryAbsorb: 1,
+        sorryAppear: 0,
+        sorryTextForm: 0,
+        sorryTextDisperse: 0,
+        sorryForm: 0,
+        sorryTint: 0,
+        sorryAbsorb: 0,
         pandaReveal: 1,
-        pandaMood: 0,
-        pandaOffsetY: 0.72,
-        pandaScale: 0.86,
+        pandaMood: 0.08,
+        pandaOffsetY: 0.78,
+        pandaScale: 0.82,
         finaleProgress: 0,
       });
       onPhaseLabel?.("");
@@ -1782,8 +1784,8 @@ function SceneController({
       sorryAbsorb: 0,
       pandaReveal: 0,
       pandaMood: 0,
-      pandaOffsetY: 0.08,
-      pandaScale: 1.0,
+      pandaOffsetY: 0.78,
+      pandaScale: 0.82,
       finaleProgress: 0,
     });
 
@@ -1804,17 +1806,14 @@ function SceneController({
     if (prefersReduced) {
       tl.to(c, { hnyAppear: 1, hnyForm: 1, duration: 0.8, ease: "power2.out" })
         .to({}, { duration: 1.4 })
-        .to(c, { hnyDissolve: 1, sorryAppear: 1, sorryTextForm: 1, duration: 0.9 })
-        .to(c, { sorryTextDisperse: 1, sorryForm: 1, duration: 0.9 })
-        .to(c, { sorryTint: 1, sorryAbsorb: 1, pandaReveal: 1, duration: 1.0 })
-        .to({}, { duration: 0.6 });
+        .to(c, { hnyDissolve: 1, pandaReveal: 1, duration: 0.9 });
       timelineRef.current = tl;
       return;
     }
 
     const tc = ANIMATION_CONFIG.timeline;
 
-    // 1. Thousands of HAPPY NEW YEAR words appear & gather into formation
+    // Opening plays HAPPY NEW YEAR only; SORRY animation plays at the end (final_surprise)
     tl.to(c, {
       hnyAppear: 1,
       duration: tc.hnyAppearDuration,
@@ -1842,103 +1841,17 @@ function SceneController({
         `+=${tc.hnyFormDelay}`
       )
       .to({}, { duration: tc.hnyHoldDuration })
-
-      // 2. HAPPY NEW YEAR disperses -> thousands of SORRY words appear
       .to(c, {
         hnyDissolve: 1,
         duration: tc.hnyDissolveDuration,
         ease: "power2.inOut",
-        onStart: () => {
-          void audioManager.setMusicStage("sorry_animation");
-          void audioManager.playSfx("sorry_transition");
-        },
-      })
-      .to(
-        c,
-        {
-          sorryAppear: 1,
-          duration: tc.sorryAppearDuration,
-          ease: "power2.out",
-          onStart: () => {
-            void audioManager.playSfx("floating_words");
-          },
-        },
-        "<+=0.35"
-      )
-
-      // 3. SORRY words gather into giant SORRY composition -> disperse into Red Panda shape
-      .to(c, {
-        sorryTextForm: 1,
-        duration: tc.sorryTextFormDuration,
-        ease: "power3.inOut",
-        onStart: () => {
-          void audioManager.playSfx("word_formation");
-        },
-      })
-      .to({}, { duration: tc.sorryTextHoldDuration })
-      .to(c, {
-        sorryTextDisperse: 1,
-        duration: tc.sorryTextDisperseDuration,
-        ease: "power2.inOut",
-      })
-      .to(
-        c,
-        {
-          sorryForm: 1,
-          duration: tc.sorryPandaFormDuration,
-          ease: "power3.inOut",
-        },
-        "<+=0.45"
-      )
-      .to({}, { duration: tc.sorryPandaHoldDuration })
-
-      // 4. Word-to-fur transformation -> realistic 3D Red Panda holding SORRY placard
-      .to(c, {
-        sorryTint: 1,
-        duration: tc.sorryTintDuration,
-        ease: "power2.inOut",
-        onStart: () => {
-          void audioManager.setMusicStage("panda_transformation");
-          void audioManager.playSfx("transformation");
-        },
-      })
-      .to(
-        c,
-        {
-          pandaReveal: 1,
-          duration: tc.pandaRevealDuration,
-          ease: "power2.inOut",
-          onComplete: () => {
-            void audioManager.setMusicStage("panda_appearance");
-            void audioManager.playSfx("panda_appearance");
-          },
-        },
-        "<+=0.25"
-      )
-      .to(c, { sorryAbsorb: 1, duration: tc.sorryAbsorbDuration, ease: "power2.inOut" }, "<+=0.15")
-      .to({}, { duration: tc.pandaFinalHoldDuration });
+      });
 
     timelineRef.current = tl;
   };
 
   useEffect(() => {
     if (stage === "final_surprise") {
-      gsap.set(choreography.current, {
-        hnyAppear: 0,
-        hnyForm: 1,
-        hnyDissolve: 1,
-        sorryAppear: 1,
-        sorryTextForm: 1,
-        sorryTextDisperse: 1,
-        sorryForm: 1,
-        sorryTint: 1,
-        sorryAbsorb: 1,
-        pandaReveal: 1,
-        pandaMood: 1,
-        pandaOffsetY: 0.42,
-        pandaScale: 0.96,
-        finaleProgress: 1,
-      });
       return;
     }
 
@@ -1959,15 +1872,9 @@ function SceneController({
     if (timelineRef.current) timelineRef.current.kill();
     gsap.to(choreography.current, {
       hnyDissolve: 1,
-      sorryAppear: 1,
-      sorryTextForm: 1,
-      sorryTextDisperse: 1,
-      sorryForm: 1,
-      sorryTint: 1,
-      sorryAbsorb: 1,
       pandaReveal: 1,
-      pandaOffsetY: 0.72,
-      pandaScale: 0.86,
+      pandaOffsetY: 0.78,
+      pandaScale: 0.82,
       duration: 0.9,
       ease: "power3.inOut",
       onComplete: () => {
@@ -1989,8 +1896,12 @@ function SceneController({
   useEffect(() => {
     const c = choreography.current;
     if (stage === "questions") {
-      void audioManager.setMusicStage("questions");
+      void audioManager.setMusicStage(
+        currentQuestionIndex >= 23 ? "questions_after_23" : "questions"
+      );
       gsap.to(c, {
+        hnyDissolve: 1,
+        pandaReveal: 1,
         pandaOffsetY: 0.78,
         pandaScale: 0.82,
         pandaMood: 0.08,
@@ -1999,23 +1910,116 @@ function SceneController({
         ease: "power3.inOut",
       });
     } else if (stage === "final_surprise") {
-      void audioManager.setMusicStage("final_surprise");
-      void audioManager.playSfx("final_effect");
-      gsap.to(c, {
+      if (timelineRef.current) timelineRef.current.kill();
+      const prefersReduced =
+        typeof window !== "undefined" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      if (prefersReduced) {
+        void audioManager.setMusicStage("final_surprise");
+        void audioManager.playSfx("final_effect");
+        gsap.set(c, {
+          hnyDissolve: 1,
+          sorryAppear: 1,
+          sorryTextForm: 1,
+          sorryTextDisperse: 1,
+          sorryForm: 1,
+          sorryTint: 1,
+          sorryAbsorb: 1,
+          pandaReveal: 1,
+          pandaOffsetY: 0.44,
+          pandaScale: 0.98,
+          pandaMood: 1,
+          finaleProgress: 1,
+        });
+        return;
+      }
+
+      gsap.set(c, {
         hnyDissolve: 1,
-        sorryTextForm: 1,
-        sorryTextDisperse: 1,
-        sorryAbsorb: 1,
-        pandaReveal: 1,
-        pandaOffsetY: 0.44,
+        sorryAppear: 0,
+        sorryTextForm: 0,
+        sorryTextDisperse: 0,
+        sorryForm: 0,
+        sorryTint: 0,
+        sorryAbsorb: 0,
+        pandaReveal: 0,
+        pandaMood: 0,
+        pandaOffsetY: 0.08,
         pandaScale: 0.98,
-        pandaMood: 1,
-        finaleProgress: 1,
-        duration: ANIMATION_CONFIG.timeline.finaleFramingDuration,
-        ease: "power3.inOut",
+        finaleProgress: 0,
       });
+
+      const tc = ANIMATION_CONFIG.timeline;
+      const finaleTl = gsap.timeline();
+      finaleTl
+        .to(c, {
+          sorryAppear: 1,
+          duration: 1.3,
+          ease: "power2.out",
+          onStart: () => {
+            void audioManager.setMusicStage("sorry_animation");
+            void audioManager.playSfx("sorry_transition");
+          },
+        })
+        .to(
+          c,
+          {
+            sorryTextForm: 1,
+            duration: 1.8,
+            ease: "power3.inOut",
+            onStart: () => {
+              void audioManager.playSfx("word_formation");
+            },
+          },
+          "<+=0.25"
+        )
+        .to({}, { duration: 1.1 })
+        .to(c, {
+          sorryTextDisperse: 1,
+          duration: 1.1,
+          ease: "power2.inOut",
+        })
+        .to(
+          c,
+          {
+            sorryForm: 1,
+            duration: 1.8,
+            ease: "power3.inOut",
+          },
+          "<+=0.3"
+        )
+        .to(c, {
+          sorryTint: 1,
+          duration: 1.0,
+          ease: "power2.inOut",
+          onStart: () => {
+            void audioManager.setMusicStage("panda_transformation");
+            void audioManager.playSfx("transformation");
+          },
+        })
+        .to(
+          c,
+          {
+            pandaReveal: 1,
+            pandaOffsetY: 0.44,
+            pandaScale: 0.98,
+            pandaMood: 1,
+            finaleProgress: 1,
+            duration: 1.5,
+            ease: "power2.inOut",
+            onStart: () => {
+              void audioManager.setMusicStage("final_surprise");
+              void audioManager.playSfx("final_effect");
+            },
+          },
+          "<+=0.2"
+        )
+        .to(c, { sorryAbsorb: 1, duration: 1.3, ease: "power2.inOut" }, "<+=0.15");
+
+      timelineRef.current = finaleTl;
     }
-  }, [stage]);
+  }, [stage, currentQuestionIndex]);
 
   return (
     <>

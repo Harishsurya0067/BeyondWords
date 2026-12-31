@@ -259,6 +259,7 @@ export function ExperienceClient() {
       {mounted && (
         <ExperienceCanvas
           stage={stage}
+          currentQuestionIndex={currentQuestionIndex}
           isRestoredPartial={isRestoredPartial}
           happyPulseRef={happyPulseRef}
           skipSignal={skipSignal}
