@@ -11,51 +11,53 @@ import { audioManager } from "@/lib/audio/AudioManager";
 
 export const ANIMATION_CONFIG = {
   timeline: {
-    // Stage 1: Sakura Tunnel intro (exact sakura-tunnel/main.py scene, no New Year text)
-    tunnelWalkDuration: 12.0,
+    // Opening: 3D Sakura Tunnel -> "HAPPY NEW YEAR"
+    tunnelGlideDuration: 7.5,
+    hnyAppearDuration: 1.6,
+    hnyFormDuration: 2.8,
+    hnyHoldDuration: 2.4,
+    hnyToQuestionsDuration: 1.4,
 
-    // Stage 2: Framing for Questions
-    questionsFramingDuration: 1.15,
+    // Questions framing
+    questionsFramingDuration: 1.0,
 
-    // Stage 3 (After Last Question): SORRY words -> SORRY formation -> 3D Red Panda holding SORRY placard
-    sorryAppearDuration: 1.8,
-    sorryTextFormDuration: 2.4,
-    sorryTextHoldDuration: 1.3,
-    sorryTextDisperseDuration: 1.5,
-    sorryPandaFormDuration: 2.8,
-    sorryPandaHoldDuration: 1.0,
-    sorryTintDuration: 1.3,
-    pandaRevealDuration: 2.3,
-    sorryAbsorbDuration: 2.0,
+    // Ending (After last question): SORRY words -> SORRY formation -> 3D Red Panda -> Placard
+    sorryAppearDuration: 1.6,
+    sorryTextFormDuration: 2.0,
+    sorryTextHoldDuration: 1.1,
+    sorryTextDisperseDuration: 1.3,
+    sorryPandaFormDuration: 2.3,
+    sorryTintDuration: 1.1,
+    pandaRevealDuration: 1.8,
+    sorryAbsorbDuration: 1.6,
   },
 
   camera: {
-    tunnelStartZ: 10.5,
-    tunnelEndZ: 4.8,
-    pandaDistance: 5.1,
+    tunnelStartZ: 19.0,
+    tunnelEndZ: 6.2,
+    pandaDistance: 5.2,
+    finaleDistance: 5.0,
     breatheAmpX: 0.12,
     breatheAmpY: 0.05,
     breatheAmpZ: 0.07,
-    lerpSpeed: 0.04,
+    lerpSpeed: 0.045,
   },
 
   words: {
     hnyDesktopCount: 2400,
     hnyMobileCount: 1350,
-    sorryDesktopCount: 3400,
-    sorryMobileCount: 1850,
+    sorryDesktopCount: 3200,
+    sorryMobileCount: 1750,
     hnyMinScale: 0.62,
     hnyScaleRange: 0.88,
     sorryMinScale: 0.58,
     sorryScaleRange: 0.72,
   },
 
-  tunnel: {
-    blossomDesktopCount: 2800,
-    blossomMobileCount: 1500,
-    petalCount: 120,
-    starCount: 320,
-    fogHex: "#1D132F",
+  sakuraTunnel: {
+    blossomCount: 2600,
+    petalCount: 180,
+    starCount: 340,
   },
 
   panda: {
@@ -77,9 +79,9 @@ export const ANIMATION_CONFIG = {
   },
 
   sparkles: {
-    count: 180,
-    baseSpeed: 0.22,
-    speedRange: 0.5,
+    count: 200,
+    baseSpeed: 0.24,
+    speedRange: 0.55,
     baseSize: 0.14,
     finaleSize: 0.24,
   },
@@ -88,21 +90,22 @@ export const ANIMATION_CONFIG = {
 export type ExperienceStage = "intro" | "questions" | "final_surprise";
 
 export interface ChoreographyState {
-  tunnelProgress: number;     // 0..1 forward walk through the Sakura Tunnel
+  tunnelVisible: number;      // 1 during opening Sakura Tunnel, 0 after transitioning to questions
+  tunnelProgress: number;     // 0..1 forward glide through Torii gates & lantern-lit Sakura tunnel
   hnyAppear: number;          // 0..1 HAPPY NEW YEAR words appear at end of tunnel
-  hnyForm: number;            // 0..1 words form giant readable "HAPPY NEW YEAR"
-  hnyDissolve: number;        // 0..1 fade/disperse cleanly into questions
+  hnyForm: number;            // 0..1 HAPPY NEW YEAR words form readable message
+  hnyDissolve: number;        // 0..1 fades cleanly into questions
   sorryAppear: number;        // 0..1 SORRY words appear after last question
-  sorryTextForm: number;      // 0..1 SORRY words gather into "SORRY" formation
-  sorryTextDisperse: number;  // 0..1 SORRY formation disperses toward Red Panda
-  sorryForm: number;          // 0..1 SORRY words construct 3D Red Panda shape
-  sorryTint: number;          // 0..1 SORRY words shift to Red Panda fur colors
-  sorryAbsorb: number;        // 0..1 SORRY words absorb into 3D Red Panda fur
-  pandaReveal: number;        // 0..1 realistic 3D Red Panda holding SORRY placard reveals
-  pandaMood: number;          // 0 = sad apologetic, 1 = gentle warm appreciation
-  pandaOffsetY: number;       // framing offset
-  pandaScale: number;         // scale
-  finaleProgress: number;     // 0..1 warm sparkles after final question
+  sorryTextForm: number;      // 0..1 SORRY words form readable SORRY
+  sorryTextDisperse: number;  // 0..1 SORRY formation disperses into panda swirl
+  sorryForm: number;          // 0..1 SORRY words construct 3D red panda silhouette
+  sorryTint: number;          // 0..1 words tint to auburn/cream/espresso fur
+  sorryAbsorb: number;        // 0..1 words knit into 3D red panda
+  pandaReveal: number;        // 0..1 realistic 3D red panda holding SORRY placard appears
+  pandaMood: number;          // 0 = apologetic, 1 = warm tender
+  pandaOffsetY: number;
+  pandaScale: number;
+  finaleProgress: number;     // 0..1 sparkles
 }
 
 interface ExperienceCanvasProps {
@@ -449,7 +452,7 @@ function createEyeIrisTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-function createPlacardTexture(): THREE.CanvasTexture {
+function createPlacardTexture(title: "SORRY"): THREE.CanvasTexture {
   const width = 1024;
   const height = 560;
   const canvas = document.createElement("canvas");
@@ -500,7 +503,7 @@ function createPlacardTexture(): THREE.CanvasTexture {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.font = `700 210px "Space Grotesk", "Inter", system-ui, sans-serif`;
-  ctx.fillText("SORRY", width / 2, height / 2 - 22);
+  ctx.fillText(title, width / 2, height / 2 - 22);
 
   ctx.fillStyle = "#7e3b20";
   ctx.font = `italic 500 44px "Playfair Display", Georgia, serif`;
@@ -525,33 +528,21 @@ function createPlacardTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-function createSoftGlowTexture(inner = "rgba(255,255,255,0.95)", mid = "rgba(255,214,230,0.4)"): THREE.CanvasTexture {
+function createSoftGlowTexture(): THREE.CanvasTexture {
   const size = 128;
   const canvas = document.createElement("canvas");
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext("2d")!;
   const g = ctx.createRadialGradient(64, 64, 2, 64, 64, 62);
-  g.addColorStop(0, inner);
-  g.addColorStop(0.4, mid);
+  g.addColorStop(0, "rgba(255,255,255,0.95)");
+  g.addColorStop(0.4, "rgba(255,230,242,0.45)");
   g.addColorStop(1, "rgba(255,255,255,0)");
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, size, size);
   const tex = new THREE.CanvasTexture(canvas);
   tex.needsUpdate = true;
   return tex;
-}
-
-function createSakuraPetalGeometry(): THREE.ShapeGeometry {
-  const s = new THREE.Shape();
-  s.moveTo(0, -0.052);
-  s.bezierCurveTo(0.038, -0.038, 0.055, 0.008, 0.036, 0.044);
-  s.bezierCurveTo(0.022, 0.062, 0.008, 0.056, 0, 0.038);
-  s.bezierCurveTo(-0.008, 0.056, -0.022, 0.062, -0.036, 0.044);
-  s.bezierCurveTo(-0.055, 0.008, -0.038, -0.038, 0, -0.052);
-  const geo = new THREE.ShapeGeometry(s, 8);
-  geo.computeVertexNormals();
-  return geo;
 }
 
 // ==================== TARGET SAMPLERS ====================
@@ -596,8 +587,8 @@ function sampleHappyNewYearTargets(count: number): TextFormationData {
     const nx = (pick[0] + (rand() - 0.5) * 2.4) / width - 0.5;
     const ny = 0.5 - (pick[1] + (rand() - 0.5) * 2.4) / height;
     positions[i * 3] = nx * worldWidth;
-    positions[i * 3 + 1] = ny * worldHeight + 0.55;
-    positions[i * 3 + 2] = (rand() - 0.5) * 0.36;
+    positions[i * 3 + 1] = ny * worldHeight + 0.65;
+    positions[i * 3 + 2] = (rand() - 0.5) * 0.35;
   }
   return { positions, count };
 }
@@ -627,7 +618,7 @@ function sampleSorryTextTargets(count: number): TextFormationData {
 
   const rand = mulberry32(3031);
   const positions = new Float32Array(count * 3);
-  const worldWidth = 7.0;
+  const worldWidth = 7.4;
   const worldHeight = worldWidth * (height / width);
 
   for (let i = 0; i < count; i++) {
@@ -635,7 +626,7 @@ function sampleSorryTextTargets(count: number): TextFormationData {
     const nx = (pick[0] + (rand() - 0.5) * 2.2) / width - 0.5;
     const ny = 0.5 - (pick[1] + (rand() - 0.5) * 2.2) / height;
     positions[i * 3] = nx * worldWidth;
-    positions[i * 3 + 1] = ny * worldHeight + 0.55;
+    positions[i * 3 + 1] = ny * worldHeight + 0.35;
     positions[i * 3 + 2] = (rand() - 0.5) * 0.35;
   }
   return { positions, count };
@@ -727,108 +718,109 @@ function samplePandaSurfaceTargets(count: number): PandaFormationData {
   return { positions, colors, count };
 }
 
-// ==================== SAKURA TUNNEL (ADAPTED FROM sumytsuki/sakura-tunnel) ====================
+// ==================== 3D SAKURA TUNNEL (INSPIRED BY sumytsuki/sakura-tunnel) ====================
 
-function SakuraTunnelEnvironment({ choreography }: { choreography: React.MutableRefObject<ChoreographyState> }) {
+function SakuraTunnelOpening({ choreography }: { choreography: React.MutableRefObject<ChoreographyState> }) {
+  const groupRef = useRef<THREE.Group>(null);
   const blossomRef = useRef<THREE.InstancedMesh>(null);
   const petalRef = useRef<THREE.InstancedMesh>(null);
-  const { size } = useThree();
-  const isCompact = size.width < 768;
+  const { scene } = useThree();
   const dummy = useMemo(() => new THREE.Object3D(), []);
 
-  const tunnel = useMemo(() => {
-    const rand = mulberry32(4242);
+  const tunnelSky = useMemo(() => new THREE.Color("#1d132f"), []);
+  const mainSky = useMemo(() => new THREE.Color("#90D5FF"), []);
 
-    // Moonlit plum-twilight stars
-    const starPos = new Float32Array(ANIMATION_CONFIG.tunnel.starCount * 3);
-    for (let i = 0; i < ANIMATION_CONFIG.tunnel.starCount; i++) {
-      const th = rand() * Math.PI * 2;
-      const ph = rand() * Math.PI * 0.42 + 0.08;
-      const r = 28 + rand() * 14;
-      starPos[i * 3] = Math.cos(th) * Math.sin(ph) * r;
-      starPos[i * 3 + 1] = Math.cos(ph) * r + 1.5;
-      starPos[i * 3 + 2] = Math.sin(th) * Math.sin(ph) * r - 8.0;
-    }
-    const starGeo = new THREE.BufferGeometry();
-    starGeo.setAttribute("position", new THREE.BufferAttribute(starPos, 3));
-
-    // Arching avenue of Sakura trees along both sides (matching sakura-tunnel/main.py layout)
+  const data = useMemo(() => {
+    const rand = mulberry32(7331);
     const trunkGeos: THREE.BufferGeometry[] = [];
-    const canopyCenters: Array<{ pos: THREE.Vector3; rx: number; ry: number; rz: number }> = [];
-    const lanterns: Array<[number, number, number]> = [];
+    const canopyCenters: Array<{ pos: THREE.Vector3; r: number }> = [];
 
-    for (let i = 0; i < 5; i++) {
+    // 4 pairs of arching avenue cherry trees forming a lush tunnel along Z = 22 -> -6
+    for (let i = 0; i < 6; i++) {
       for (const side of [-1, 1]) {
-        const z0 = 6.5 - i * 5.2 + (side > 0 ? 0.8 : -1.4) + (rand() - 0.5) * 0.6;
-        const base = new THREE.Vector3(side * 3.85, -1.1, z0);
-        const mid = new THREE.Vector3(side * 2.95, 1.45, z0 - 0.2);
-        const top = new THREE.Vector3(side * 1.45, 3.35, z0 - 0.4);
-        trunkGeos.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([base, mid, top]), 12, 0.22, 8, false));
+        const z0 = 20 - i * 4.8 + (side > 0 ? 0.8 : -0.8);
+        const base = new THREE.Vector3(side * 4.1, -1.2, z0);
+        const mid = new THREE.Vector3(side * 3.1, 1.4, z0 - 0.3);
+        const crown = new THREE.Vector3(side * 1.45, 3.25, z0 - 0.6);
+        trunkGeos.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([base, mid, crown]), 12, 0.22, 7, false));
 
-        const arch = new THREE.Vector3(side * 0.15, 3.85, z0 - 0.2);
-        const sideBr = new THREE.Vector3(side * 2.35, 2.75, z0 + 0.9);
-        trunkGeos.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([mid, top, arch]), 10, 0.11, 6, false));
-        trunkGeos.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([mid, sideBr]), 8, 0.09, 6, false));
+        const archTip = new THREE.Vector3(side * -0.35, 3.55, z0 - 1.1);
+        const outerTip = new THREE.Vector3(side * 3.6, 2.7, z0 + 0.5);
+        trunkGeos.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([mid, crown, archTip]), 10, 0.11, 6, false));
+        trunkGeos.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([mid, outerTip]), 8, 0.09, 6, false));
 
-        canopyCenters.push({ pos: top, rx: 1.7, ry: 0.95, rz: 1.65 });
-        canopyCenters.push({ pos: arch, rx: 1.55, ry: 0.85, rz: 1.5 });
-        canopyCenters.push({ pos: sideBr, rx: 1.45, ry: 0.85, rz: 1.4 });
-
-        lanterns.push([side * 2.35, -1.05, z0 + 0.8]);
+        canopyCenters.push({ pos: crown, r: 1.55 });
+        canopyCenters.push({ pos: archTip, r: 1.35 });
+        canopyCenters.push({ pos: outerTip, r: 1.2 });
       }
     }
 
-    // Pink & warm lantern-kissed Sakura blossom clusters
-    const bCount = ANIMATION_CONFIG.tunnel.blossomDesktopCount;
+    // Dense pink Sakura blossoms along the tunnel canopy (matching main.py PINK palette)
+    const bCount = ANIMATION_CONFIG.sakuraTunnel.blossomCount;
     const blossomGeo = new THREE.DodecahedronGeometry(0.15, 1);
-    const palette = [
-      new THREE.Color("#EC6E9E"),
-      new THREE.Color("#FFBBD6"),
-      new THREE.Color("#FFF2F7"),
-      new THREE.Color("#C94C84"),
-      new THREE.Color("#FF802B").lerp(new THREE.Color("#FFBBD6"), 0.55), // warm lantern bounce
+    const pinkPalette = [
+      new THREE.Color("#752657"),
+      new THREE.Color("#ed6e9e"),
+      new THREE.Color("#ffbdd6"),
+      new THREE.Color("#fff2f7"),
     ];
     const blossoms = Array.from({ length: bCount }, (_, i) => {
       const c = canopyCenters[i % canopyCenters.length];
       const th = rand() * Math.PI * 2;
       const ph = Math.acos(2 * rand() - 1);
-      const r = Math.pow(rand(), 0.45);
+      const r = Math.pow(rand(), 0.45) * c.r;
       return {
         pos: new THREE.Vector3(
-          c.pos.x + r * c.rx * Math.sin(ph) * Math.cos(th),
-          c.pos.y + r * c.ry * Math.cos(ph),
-          c.pos.z + r * c.rz * Math.sin(ph) * Math.sin(th)
+          c.pos.x + r * Math.sin(ph) * Math.cos(th) * 1.15,
+          c.pos.y + r * Math.cos(ph) * 0.72,
+          c.pos.z + r * Math.sin(ph) * Math.sin(th) * 1.1
         ),
         scale: 0.65 + rand() * 0.95,
         rot: new THREE.Euler(rand() * Math.PI, rand() * Math.PI, rand() * Math.PI),
-        color: palette[Math.floor(rand() * palette.length)],
+        color: pinkPalette[Math.floor(rand() * pinkPalette.length)],
       };
     });
 
-    // Vermilion Torii gates straddling the avenue (z = -2.5 and z = -11.5)
-    const gateZs = [-2.5, -11.5];
+    // Vermilion Torii Gates spanning the avenue (like main.py gates)
+    const gateZs = [12.5, 4.5];
 
-    // Drifting Sakura petals in the tunnel breeze
-    const petalGeo = createSakuraPetalGeometry();
-    const petals = Array.from({ length: ANIMATION_CONFIG.tunnel.petalCount }, () => ({
-      x: (rand() - 0.5) * 9.0,
-      y: rand() * 5.8 - 0.6,
-      z: 7.5 - rand() * 22.0,
+    // Warm lanterns lining both sides of the avenue (WARM = #ff802b)
+    const lanternPositions: Array<[number, number, number]> = [];
+    for (let k = 0; k < 5; k++) {
+      for (const s of [-1, 1]) {
+        lanternPositions.push([s * 2.45, 0.85, 18 - k * 5.2 + (s > 0 ? 1.2 : -1.2)]);
+      }
+    }
+
+    // Swirl of falling Sakura petals in the tunnel breeze
+    const petalGeo = new THREE.PlaneGeometry(0.09, 0.055);
+    const petals = Array.from({ length: ANIMATION_CONFIG.sakuraTunnel.petalCount }, () => ({
+      x: (rand() - 0.5) * 8.5,
+      y: rand() * 5.5 - 0.5,
+      z: -4 + rand() * 26,
       speedY: 0.25 + rand() * 0.35,
-      speedX: 0.15 + rand() * 0.25,
+      speedX: 0.25 + rand() * 0.35,
       phase: rand() * Math.PI * 2,
       rotSpeed: 0.8 + rand() * 1.4,
-      scale: 0.75 + rand() * 0.65,
     }));
 
-    const moonGlow = createSoftGlowTexture("rgba(255,246,238,0.95)", "rgba(219,194,214,0.34)");
-    return { starGeo, trunkGeos, lanterns, blossomGeo, blossoms, gateZs, petalGeo, petals, moonGlow };
+    // Starfield at the end of the tunnel
+    const starPos = new Float32Array(ANIMATION_CONFIG.sakuraTunnel.starCount * 3);
+    for (let i = 0; i < ANIMATION_CONFIG.sakuraTunnel.starCount; i++) {
+      starPos[i * 3] = (rand() - 0.5) * 44;
+      starPos[i * 3 + 1] = 1.5 + rand() * 18;
+      starPos[i * 3 + 2] = -24 - rand() * 10;
+    }
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute("position", new THREE.BufferAttribute(starPos, 3));
+
+    return { trunkGeos, blossomGeo, blossoms, gateZs, lanternPositions, petalGeo, petals, starGeo };
   }, []);
 
   useEffect(() => {
     const mesh = blossomRef.current;
     if (!mesh) return;
-    tunnel.blossoms.forEach((b, i) => {
+    data.blossoms.forEach((b, i) => {
       dummy.position.copy(b.pos);
       dummy.rotation.copy(b.rot);
       dummy.scale.setScalar(b.scale);
@@ -838,36 +830,40 @@ function SakuraTunnelEnvironment({ choreography }: { choreography: React.Mutable
     });
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  }, [tunnel, dummy]);
-
-  useEffect(() => {
-    if (blossomRef.current) {
-      blossomRef.current.count = isCompact
-        ? ANIMATION_CONFIG.tunnel.blossomMobileCount
-        : ANIMATION_CONFIG.tunnel.blossomDesktopCount;
-    }
-  }, [isCompact]);
+  }, [data, dummy]);
 
   useEffect(() => {
     return () => {
-      tunnel.starGeo.dispose();
-      tunnel.trunkGeos.forEach((g) => g.dispose());
-      tunnel.blossomGeo.dispose();
-      tunnel.petalGeo.dispose();
-      tunnel.moonGlow.dispose();
+      data.trunkGeos.forEach((g) => g.dispose());
+      data.blossomGeo.dispose();
+      data.petalGeo.dispose();
+      data.starGeo.dispose();
     };
-  }, [tunnel]);
+  }, [data]);
 
   useFrame((state) => {
+    const c = choreography.current;
     const t = state.clock.elapsedTime;
+    const vis = c.tunnelVisible;
+
+    // Smoothly transition background & fog from deep moonlit Sakura Tunnel -> #90D5FF
+    const sky = tunnelSky.clone().lerp(mainSky, 1 - vis);
+    if (scene.background instanceof THREE.Color) scene.background.copy(sky);
+    if (scene.fog instanceof THREE.Fog) scene.fog.color.copy(sky);
+
+    if (groupRef.current) {
+      groupRef.current.visible = vis > 0.01;
+    }
+
     const pMesh = petalRef.current;
-    if (pMesh) {
-      tunnel.petals.forEach((p, i) => {
-        const y = ((p.y - t * p.speedY + 5.8) % 6.2) - 1.0;
-        const x = p.x + Math.sin(t * 0.8 + p.phase) * 0.55;
+    if (pMesh && vis > 0.01) {
+      (pMesh.material as THREE.MeshBasicMaterial).opacity = vis * 0.88;
+      data.petals.forEach((p, i) => {
+        const y = ((p.y - t * p.speedY + 5.5) % 6.0) - 1.1;
+        const x = ((p.x + t * p.speedX + Math.sin(t + p.phase) * 0.6 + 5) % 10) - 5;
         dummy.position.set(x, y, p.z);
-        dummy.rotation.set(t * p.rotSpeed + p.phase, t * p.rotSpeed * 0.7, Math.sin(t + p.phase));
-        dummy.scale.setScalar(p.scale);
+        dummy.rotation.set(t * p.rotSpeed + p.phase, t * p.rotSpeed * 0.8, Math.sin(t + p.phase));
+        dummy.scale.setScalar(1.0);
         dummy.updateMatrix();
         pMesh.setMatrixAt(i, dummy.matrix);
       });
@@ -876,93 +872,73 @@ function SakuraTunnelEnvironment({ choreography }: { choreography: React.Mutable
   });
 
   return (
-    <group>
-      {/* Stars & luminous twilight moon */}
-      <points geometry={tunnel.starGeo}>
-        <pointsMaterial color="#fff5fa" size={0.16} sizeAttenuation transparent opacity={0.82} depthWrite={false} />
-      </points>
-      <group position={[2.8, 4.6, -21]}>
-        <mesh>
-          <sphereGeometry args={[1.15, 32, 32]} />
-          <meshBasicMaterial color="#fff7f0" />
-        </mesh>
-        <sprite scale={[7.2, 7.2, 1]}>
-          <spriteMaterial map={tunnel.moonGlow} transparent opacity={0.75} depthWrite={false} />
-        </sprite>
-      </group>
-
-      {/* Wet twilight ground & central stone avenue */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -1.1, -6]} receiveShadow>
-        <planeGeometry args={[48, 48]} />
-        <meshStandardMaterial color="#231630" roughness={0.62} metalness={0.15} />
+    <group ref={groupRef}>
+      {/* Stone Avenue Pathway */}
+      <mesh position={[0, -1.18, 6]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[4.4, 42]} />
+        <meshStandardMaterial color="#3c3752" roughness={0.85} />
       </mesh>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -1.08, -6]} receiveShadow>
-        <planeGeometry args={[2.9, 44]} />
-        <meshStandardMaterial color="#453a57" roughness={0.34} metalness={0.22} />
+      <mesh position={[0, -1.2, 6]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[40, 46]} />
+        <meshStandardMaterial color="#231936" roughness={0.95} />
       </mesh>
 
-      {/* Arching Sakura trunks */}
-      {tunnel.trunkGeos.map((geo, i) => (
-        <mesh key={`tr-${i}`} geometry={geo} castShadow receiveShadow>
-          <meshStandardMaterial color="#2a1924" roughness={0.9} />
+      {/* Arching Cherry Tree Trunks */}
+      {data.trunkGeos.map((g, i) => (
+        <mesh key={`t-trk-${i}`} geometry={g}>
+          <meshStandardMaterial color="#2c1d24" roughness={0.92} />
         </mesh>
       ))}
 
-      {/* Dense Sakura tunnel canopies */}
-      <instancedMesh ref={blossomRef} args={[tunnel.blossomGeo, undefined, ANIMATION_CONFIG.tunnel.blossomDesktopCount]} castShadow receiveShadow>
+      {/* Dense Pink Cherry Blossoms */}
+      <instancedMesh ref={blossomRef} args={[data.blossomGeo, undefined, ANIMATION_CONFIG.sakuraTunnel.blossomCount]}>
         <meshStandardMaterial roughness={0.75} />
       </instancedMesh>
 
       {/* Vermilion Torii Gates */}
-      {tunnel.gateZs.map((gz, i) => (
-        <group key={`torii-${i}`} position={[0, -1.1, gz]}>
-          <mesh position={[-1.75, 1.85, 0]} castShadow>
-            <cylinderGeometry args={[0.14, 0.16, 3.7, 14]} />
-            <meshStandardMaterial color="#c9231a" roughness={0.58} />
+      {data.gateZs.map((gz, i) => (
+        <group key={`torii-${i}`} position={[0, -1.18, gz]}>
+          <mesh position={[-1.95, 1.85, 0]}>
+            <cylinderGeometry args={[0.14, 0.16, 3.7, 12]} />
+            <meshStandardMaterial color="#cf2a1b" roughness={0.65} />
           </mesh>
-          <mesh position={[1.75, 1.85, 0]} castShadow>
-            <cylinderGeometry args={[0.14, 0.16, 3.7, 14]} />
-            <meshStandardMaterial color="#c9231a" roughness={0.58} />
+          <mesh position={[1.95, 1.85, 0]}>
+            <cylinderGeometry args={[0.14, 0.16, 3.7, 12]} />
+            <meshStandardMaterial color="#cf2a1b" roughness={0.65} />
           </mesh>
-          <mesh position={[0, 3.1, 0]} castShadow>
-            <boxGeometry args={[4.1, 0.2, 0.22]} />
-            <meshStandardMaterial color="#c9231a" roughness={0.58} />
+          <mesh position={[0, 3.65, 0]}>
+            <boxGeometry args={[4.9, 0.24, 0.28]} />
+            <meshStandardMaterial color="#cf2a1b" roughness={0.65} />
           </mesh>
-          <mesh position={[0, 3.68, 0]} castShadow>
-            <boxGeometry args={[4.9, 0.26, 0.3]} />
-            <meshStandardMaterial color="#b31914" roughness={0.55} />
-          </mesh>
-          <mesh position={[0, 3.84, 0]}>
-            <boxGeometry args={[5.1, 0.1, 0.34]} />
-            <meshStandardMaterial color="#18121e" roughness={0.65} />
+          <mesh position={[0, 3.05, 0]}>
+            <boxGeometry args={[4.1, 0.16, 0.2]} />
+            <meshStandardMaterial color="#cf2a1b" roughness={0.65} />
           </mesh>
         </group>
       ))}
 
-      {/* Glowing stone lanterns lining the avenue */}
-      {tunnel.lanterns.map((pos, i) => (
-        <group key={`lan-${i}`} position={pos}>
-          <mesh position={[0, 0.35, 0]}>
-            <cylinderGeometry args={[0.14, 0.2, 0.7, 6]} />
-            <meshStandardMaterial color="#584d69" roughness={0.88} />
+      {/* Warm Glowing Paper Lanterns */}
+      {data.lanternPositions.map((pos, i) => (
+        <group key={`t-lan-${i}`} position={pos}>
+          <mesh>
+            <cylinderGeometry args={[0.16, 0.16, 0.36, 12]} />
+            <meshStandardMaterial color="#ffd99a" emissive="#ff802b" emissiveIntensity={1.9} />
           </mesh>
-          <mesh position={[0, 0.85, 0]}>
-            <boxGeometry args={[0.28, 0.28, 0.28]} />
-            <meshStandardMaterial color="#ffe5ba" emissive="#ff9640" emissiveIntensity={1.85} roughness={0.4} />
-          </mesh>
-          <mesh position={[0, 1.12, 0]}>
-            <coneGeometry args={[0.36, 0.22, 6]} />
-            <meshStandardMaterial color="#4a405a" roughness={0.88} />
-          </mesh>
-          {i < 4 && (
-            <pointLight position={[0, 0.9, 0]} color="#ff9d4d" intensity={1.9} distance={6.5} decay={2} />
-          )}
         </group>
       ))}
 
-      {/* Gentle drifting Sakura petals */}
-      <instancedMesh ref={petalRef} args={[tunnel.petalGeo, undefined, ANIMATION_CONFIG.tunnel.petalCount]} frustumCulled={false}>
-        <meshBasicMaterial color="#ffc4dc" side={THREE.DoubleSide} transparent opacity={0.88} depthWrite={false} />
+      {/* Luminous Moon & Stars at the End of the Tunnel */}
+      <mesh position={[0, 4.4, -22]}>
+        <sphereGeometry args={[1.65, 28, 28]} />
+        <meshBasicMaterial color="#fff7ee" />
+      </mesh>
+      <points geometry={data.starGeo}>
+        <pointsMaterial color="#fff4fa" size={0.14} sizeAttenuation transparent opacity={0.85} depthWrite={false} />
+      </points>
+
+      {/* Swirl of Sakura Petals */}
+      <instancedMesh ref={petalRef} args={[data.petalGeo, undefined, ANIMATION_CONFIG.sakuraTunnel.petalCount]} frustumCulled={false}>
+        <meshBasicMaterial color="#ffc8de" side={THREE.DoubleSide} transparent opacity={0.85} depthWrite={false} />
       </instancedMesh>
     </group>
   );
@@ -994,33 +970,32 @@ const HNY_VERTEX_SHADER = /* glsl */ `
 
   void main() {
     vUv = uv;
-    float localForm = clamp((uForm - aDelay * 0.4) / max(0.001, 1.0 - aDelay * 0.4), 0.0, 1.0);
+    float localForm = clamp((uForm - aDelay * 0.42) / max(0.001, 1.0 - aDelay * 0.42), 0.0, 1.0);
     float formEased = easeInOutCubic(localForm);
     float localDissolve = clamp((uDissolve - aDelay * 0.35) / max(0.001, 1.0 - aDelay * 0.35), 0.0, 1.0);
     float dissolveEased = easeInOutCubic(localDissolve);
 
-    float driftAmp = mix(0.85, 0.02, formEased);
+    float driftAmp = mix(0.9, 0.02, formEased);
     vec3 drift = vec3(
       sin(uTime * aSpeed * 0.65 + aPhase) * 0.75,
-      cos(uTime * aSpeed * 0.55 + aPhase * 1.3) * 0.5,
+      cos(uTime * aSpeed * 0.55 + aPhase * 1.3) * 0.52,
       sin(uTime * aSpeed * 0.4 + aPhase * 0.8) * 0.4
     ) * driftAmp;
 
     vec3 pos = mix(aStartPos, aTargetPos, formEased) + drift;
     pos += aDissolveDir * dissolveEased * (5.2 + aSpeed * 2.2);
 
-    // Cursor-reactive breeze flow
     vec2 toWord = pos.xy - uCursor;
     float cDist = length(toWord);
     float cInf = smoothstep(2.4, 0.0, cDist);
     vec2 cDir = cDist > 0.001 ? toWord / cDist : vec2(0.0, 1.0);
-    pos.xy += cDir * cInf * mix(1.0, 0.42, formEased);
-    pos.z += cInf * 0.42;
+    pos.xy += cDir * cInf * mix(0.95, 0.42, formEased);
+    pos.z += cInf * 0.4;
 
     float tilt = (1.0 - formEased) * sin(uTime * aSpeed + aPhase) * 0.36;
     float ct = cos(tilt);
     float st = sin(tilt);
-    vec2 localQuad = position.xy * aScale * mix(1.45, 0.84, formEased);
+    vec2 localQuad = position.xy * aScale * mix(1.5, 0.82, formEased);
     vec2 rotated = vec2(localQuad.x * ct - localQuad.y * st, localQuad.x * st + localQuad.y * ct);
 
     vec4 mvPos = viewMatrix * modelMatrix * vec4(pos, 1.0);
@@ -1028,7 +1003,7 @@ const HNY_VERTEX_SHADER = /* glsl */ `
     gl_Position = projectionMatrix * mvPos;
 
     float baseFade = smoothstep(0.0, 1.0, clamp((uAppear - aDelay * 0.5) / 0.5, 0.0, 1.0));
-    float dissolveFade = 1.0 - smoothstep(0.18, 0.96, localDissolve);
+    float dissolveFade = 1.0 - smoothstep(0.2, 0.96, localDissolve);
     vAlpha = baseFade * dissolveFade * mix(0.84, 0.99, formEased);
   }
 `;
@@ -1042,8 +1017,8 @@ const HNY_FRAGMENT_SHADER = /* glsl */ `
     vec4 tex = texture2D(uMap, vUv);
     float alpha = tex.a * vAlpha;
     if (alpha < 0.03) discard;
-    // Luminous soft-blush ivory glowing clearly in the moonlit Sakura tunnel
-    gl_FragColor = vec4(1.0, 0.90, 0.95, alpha);
+    // Luminous blush-white so HAPPY NEW YEAR gleams clearly at the end of the moonlit Sakura tunnel
+    gl_FragColor = vec4(1.0, 0.93, 0.96, alpha);
   }
 `;
 
@@ -1087,11 +1062,7 @@ const SORRY_VERTEX_SHADER = /* glsl */ `
     float formEased = easeInOutQuart(localForm);
 
     vec3 textPos = mix(aStartPos, aTextTargetPos, textFormEased);
-    vec3 disperseTarget = vec3(
-      aStartPos.x * 0.85 + sin(aPhase * 2.1) * 1.4,
-      aStartPos.y * 0.75 + 0.4,
-      aStartPos.z * 0.75
-    );
+    vec3 disperseTarget = vec3(aStartPos.x * 0.85 + sin(aPhase * 2.1) * 1.4, aStartPos.y * 0.75 + 0.4, aStartPos.z * 0.75);
     vec3 midSwirl = mix(textPos, disperseTarget, disperseEased);
 
     float vortex = sin(formEased * 3.14159265) * 1.45;
@@ -1118,7 +1089,6 @@ const SORRY_VERTEX_SHADER = /* glsl */ `
     vec3 pos = mix(midSwirl, targetScaled, formEased) + drift + swirl + inwardPull;
     pos.y += sin(uTime * 1.9) * 0.025 * formEased * smoothstep(-1.0, 1.2, aTargetPos.y);
 
-    // Cursor-reactive breeze flow for SORRY words
     vec2 toWordS = pos.xy - uCursor;
     float cDistS = length(toWordS);
     float cInfS = smoothstep(2.3, 0.0, cDistS) * (1.0 - absorbEased);
@@ -1137,9 +1107,9 @@ const SORRY_VERTEX_SHADER = /* glsl */ `
     mvPos.xy += rotated;
     gl_Position = projectionMatrix * mvPos;
 
-    vec3 blushWord = vec3(1.0, 0.85, 0.92);
+    vec3 inkColor = vec3(0.04, 0.055, 0.085);
     float tintWave = clamp(uTint * 1.35 - distFromHeart * 0.18, 0.0, 1.0);
-    vColor = mix(blushWord, aFurColor, smoothstep(0.0, 1.0, max(tintWave, absorbEased * 0.85)));
+    vColor = mix(inkColor, aFurColor, smoothstep(0.0, 1.0, max(tintWave, absorbEased * 0.85)));
     vAlpha = smoothstep(0.0, 1.0, localAppear) * mix(0.85, 0.98, max(formEased, inTextHold)) * (1.0 - absorbEased);
   }
 `;
@@ -1190,7 +1160,7 @@ function WordCloudEngine({ choreography }: { choreography: React.MutableRefObjec
     for (let i = 0; i < hCount; i++) {
       hnyStart[i * 3] = (hnyRand() - 0.5) * 18;
       hnyStart[i * 3 + 1] = (hnyRand() - 0.5) * 10 + 0.5;
-      hnyStart[i * 3 + 2] = (hnyRand() - 0.5) * 10 - 1.0;
+      hnyStart[i * 3 + 2] = (hnyRand() - 0.5) * 8 - 1.5;
       const ang = hnyRand() * Math.PI * 2;
       hnyDissolve[i * 3] = Math.cos(ang);
       hnyDissolve[i * 3 + 1] = (hnyRand() - 0.5) * 1.4;
@@ -1230,7 +1200,7 @@ function WordCloudEngine({ choreography }: { choreography: React.MutableRefObjec
       const theta = sRand() * Math.PI * 2;
       const phi = (sRand() - 0.5) * Math.PI * 0.78;
       sStart[i * 3] = Math.cos(theta) * Math.cos(phi) * radius * 1.2;
-      sStart[i * 3 + 1] = Math.sin(phi) * radius * 0.75 + 0.3;
+      sStart[i * 3 + 1] = Math.sin(phi) * radius * 0.75;
       sStart[i * 3 + 2] = Math.sin(theta) * Math.cos(phi) * radius * 0.7;
       sScale[i] = ANIMATION_CONFIG.words.sorryMinScale + sRand() * ANIMATION_CONFIG.words.sorryScaleRange;
       sPhase[i] = sRand() * Math.PI * 2;
@@ -1252,10 +1222,8 @@ function WordCloudEngine({ choreography }: { choreography: React.MutableRefObjec
   }, []);
 
   useEffect(() => {
-    hnyGeometry.instanceCount = 0;
-    sorryGeometry.instanceCount = isCompact
-      ? ANIMATION_CONFIG.words.sorryMobileCount
-      : ANIMATION_CONFIG.words.sorryDesktopCount;
+    hnyGeometry.instanceCount = isCompact ? ANIMATION_CONFIG.words.hnyMobileCount : ANIMATION_CONFIG.words.hnyDesktopCount;
+    sorryGeometry.instanceCount = isCompact ? ANIMATION_CONFIG.words.sorryMobileCount : ANIMATION_CONFIG.words.sorryDesktopCount;
   }, [isCompact, hnyGeometry, sorryGeometry]);
 
   useEffect(() => {
@@ -1271,8 +1239,10 @@ function WordCloudEngine({ choreography }: { choreography: React.MutableRefObjec
     const c = choreography.current;
     const t = state.clock.elapsedTime;
     const dt = Math.min(rawDelta, 0.05);
-    cursorSmooth.current.x = THREE.MathUtils.lerp(cursorSmooth.current.x, pointer.x * viewport.width * 0.52, dt * 8.0);
-    cursorSmooth.current.y = THREE.MathUtils.lerp(cursorSmooth.current.y, pointer.y * viewport.height * 0.52, dt * 8.0);
+    const targetX = (pointer.x * viewport.width) * 0.52;
+    const targetY = (pointer.y * viewport.height) * 0.52;
+    cursorSmooth.current.x = THREE.MathUtils.lerp(cursorSmooth.current.x, targetX, dt * 8.0);
+    cursorSmooth.current.y = THREE.MathUtils.lerp(cursorSmooth.current.y, targetY, dt * 8.0);
 
     if (hnyMatRef.current) {
       hnyMatRef.current.uniforms.uTime.value = t;
@@ -1316,7 +1286,7 @@ function WordCloudEngine({ choreography }: { choreography: React.MutableRefObjec
   );
 }
 
-// ==================== REALISTIC 3D RED PANDA ====================
+// ==================== REALISTIC 3D RED PANDA (SORRY FINALE) ====================
 
 function RedPanda({
   choreography,
@@ -1360,7 +1330,7 @@ function RedPanda({
     const furShellAlpha = createFurShellAlphaTexture(909);
     const faceMask = createFaceMaskTexture();
     const eyeIris = createEyeIrisTexture();
-    const sorryCard = createPlacardTexture();
+    const sorryCard = createPlacardTexture("SORRY");
     return { rustFur, creamFur, espressoFur, furShellAlpha, faceMask, eyeIris, sorryCard };
   }, []);
 
@@ -1453,11 +1423,10 @@ function RedPanda({
     if (headGroupRef.current) {
       const sadTiltZ = THREE.MathUtils.lerp(pCfg.sadHeadTiltZ, pCfg.happyHeadTiltZ, joy);
       const sadPitchX = THREE.MathUtils.lerp(pCfg.sadHeadPitchX, pCfg.happyHeadPitchX, joy);
-      const idleSway = Math.sin(t * 0.85) * 0.035;
-      headGroupRef.current.rotation.z = sadTiltZ + idleSway + lookSmooth.current.x * -0.04;
+      headGroupRef.current.rotation.z = sadTiltZ + Math.sin(t * 0.85) * 0.035 - lookSmooth.current.x * 0.04;
       headGroupRef.current.rotation.y = lookSmooth.current.x * 0.22 + Math.sin(t * 0.52) * 0.03;
       headGroupRef.current.rotation.x = sadPitchX - lookSmooth.current.y * 0.14 + (breathe - 0.5) * 0.03;
-      headGroupRef.current.position.y = 0.88 + breathe * 0.028;
+      headGroupRef.current.position.y = 0.88 + breathe * 0.028 + happyPulseRef.current * 0.05;
     }
 
     const earTwitch = Math.pow(Math.max(0, Math.sin(t * 0.9 + Math.sin(t * 0.37) * 2.0)), 18) * 0.08;
@@ -1512,7 +1481,7 @@ function RedPanda({
       browRRef.current.position.y = THREE.MathUtils.lerp(0.255, 0.275, joy);
     }
 
-    const tearOp = THREE.MathUtils.lerp(0.75, 0.35, joy) * rHead * (0.7 + 0.3 * Math.sin(t * 2.4));
+    const tearOp = THREE.MathUtils.lerp(0.75, 0.0, joy) * rHead * (0.7 + 0.3 * Math.sin(t * 2.4));
     if (tearLRef.current && tearRRef.current) {
       (tearLRef.current.material as THREE.MeshPhysicalMaterial).opacity = tearOp;
       (tearRRef.current.material as THREE.MeshPhysicalMaterial).opacity = tearOp * 0.85;
@@ -1521,7 +1490,7 @@ function RedPanda({
     }
 
     if (placardGroupRef.current) {
-      placardGroupRef.current.position.y = -0.09 + breathe * 0.024;
+      placardGroupRef.current.position.y = -0.09 + breathe * 0.024 + happyPulseRef.current * 0.06;
       placardGroupRef.current.rotation.z = Math.sin(t * 1.1) * 0.022;
       placardGroupRef.current.rotation.x = -0.05 + (breathe - 0.5) * 0.025;
     }
@@ -1825,7 +1794,7 @@ function AmbientSparkles({
   useFrame((state) => {
     const c = choreography.current;
     const t = state.clock.elapsedTime;
-    const visibility = Math.max(c.finaleProgress * 0.9, happyPulseRef.current * 0.85, 0.16);
+    const visibility = Math.max(c.finaleProgress * 0.95, happyPulseRef.current * 0.85, 0.14);
     if (matRef.current) {
       matRef.current.opacity = visibility;
       matRef.current.size = THREE.MathUtils.lerp(
@@ -1840,7 +1809,7 @@ function AmbientSparkles({
       for (let i = 0; i < ANIMATION_CONFIG.sparkles.count; i++) {
         const s = speeds[i];
         arr[i * 3] = basePositions[i * 3] + Math.sin(t * s + i) * 0.35;
-        arr[i * 3 + 1] = ((basePositions[i * 3 + 1] + t * s * (0.32 + c.finaleProgress * 0.55) + 4) % 8) - 4;
+        arr[i * 3 + 1] = ((basePositions[i * 3 + 1] + t * s * (0.35 + c.finaleProgress * 0.6) + 4) % 8) - 4;
         arr[i * 3 + 2] = basePositions[i * 3 + 2] + Math.cos(t * s * 0.7 + i) * 0.25;
       }
       attr.needsUpdate = true;
@@ -1849,7 +1818,7 @@ function AmbientSparkles({
 
   return (
     <points ref={pointsRef} geometry={geometry}>
-      <pointsMaterial ref={matRef} map={glowTex} vertexColors transparent opacity={0.16} size={0.16} sizeAttenuation depthWrite={false} blending={THREE.AdditiveBlending} />
+      <pointsMaterial ref={matRef} map={glowTex} vertexColors transparent opacity={0.14} size={0.16} sizeAttenuation depthWrite={false} blending={THREE.AdditiveBlending} />
     </points>
   );
 }
@@ -1866,14 +1835,17 @@ function CameraRig({ choreography }: { choreography: React.MutableRefObject<Chor
     const aspect = size.width / Math.max(1, size.height);
     const responsiveDist = aspect < 1 ? THREE.MathUtils.clamp(1.0 / Math.max(0.48, aspect), 1.0, 1.92) : 1.0;
 
+    // During intro: glide forward through the Sakura Tunnel; after questions: hero distance for SORRY + Red Panda
     const tunnelZ = THREE.MathUtils.lerp(camCfg.tunnelStartZ, camCfg.tunnelEndZ, c.tunnelProgress);
-    const targetZ = THREE.MathUtils.lerp(tunnelZ, camCfg.pandaDistance, c.pandaReveal) * responsiveDist;
-    const targetY = THREE.MathUtils.lerp(0.55, 0.32, c.pandaReveal);
+    const postZ = THREE.MathUtils.lerp(camCfg.tunnelEndZ, camCfg.pandaDistance, Math.max(c.pandaReveal, c.sorryForm * 0.65));
+    const targetZ = (c.tunnelVisible > 0.2 ? tunnelZ : THREE.MathUtils.lerp(postZ, camCfg.finaleDistance, c.finaleProgress)) * responsiveDist;
+
+    const targetY = c.tunnelVisible > 0.2 ? 0.55 : THREE.MathUtils.lerp(0.18, 0.28, c.pandaReveal);
 
     camera.position.z = THREE.MathUtils.lerp(camera.position.z, targetZ + Math.sin(t * 0.35) * camCfg.breatheAmpZ, camCfg.lerpSpeed);
     camera.position.y = THREE.MathUtils.lerp(camera.position.y, targetY + Math.cos(t * 0.28) * camCfg.breatheAmpY, camCfg.lerpSpeed);
     camera.position.x = THREE.MathUtils.lerp(camera.position.x, Math.sin(t * 0.22) * camCfg.breatheAmpX, camCfg.lerpSpeed);
-    camera.lookAt(0, c.pandaOffsetY * 0.45 + 0.35 * (1 - c.pandaReveal) + 0.12 * c.pandaReveal, 0);
+    camera.lookAt(0, c.tunnelVisible > 0.2 ? 0.55 : c.pandaOffsetY * 0.45 + 0.12, 0);
   });
   return null;
 }
@@ -1885,8 +1857,10 @@ function SceneController({
   skipSignal,
   replaySignal,
   onIntroComplete,
+  onPhaseLabel,
 }: ExperienceCanvasProps) {
   const choreography = useRef<ChoreographyState>({
+    tunnelVisible: 1,
     tunnelProgress: 0,
     hnyAppear: 0,
     hnyForm: 0,
@@ -1907,7 +1881,7 @@ function SceneController({
   const timelineRef = useRef<gsap.core.Timeline | null>(null);
   const completedRef = useRef(false);
 
-  // STAGE 1: Exact Sakura Tunnel Intro (no New Year text) -> Questions
+  // Opening: Sakura Tunnel -> HAPPY NEW YEAR -> Questions (no SORRY yet!)
   const runIntroTimeline = (fastMode = false) => {
     if (timelineRef.current) timelineRef.current.kill();
     completedRef.current = false;
@@ -1915,9 +1889,10 @@ function SceneController({
 
     if (fastMode) {
       gsap.set(c, {
+        tunnelVisible: 0,
         tunnelProgress: 1,
         hnyAppear: 0,
-        hnyForm: 0,
+        hnyForm: 1,
         hnyDissolve: 1,
         sorryAppear: 0,
         sorryTextForm: 0,
@@ -1927,19 +1902,21 @@ function SceneController({
         sorryAbsorb: 0,
         pandaReveal: 0,
         pandaMood: 0,
-        pandaOffsetY: 0,
-        pandaScale: 1,
+        pandaOffsetY: 0.72,
+        pandaScale: 0.86,
         finaleProgress: 0,
       });
+      onPhaseLabel?.("");
       onIntroComplete();
       return;
     }
 
     gsap.set(c, {
+      tunnelVisible: 1,
       tunnelProgress: 0,
       hnyAppear: 0,
       hnyForm: 0,
-      hnyDissolve: 1,
+      hnyDissolve: 0,
       sorryAppear: 0,
       sorryTextForm: 0,
       sorryTextDisperse: 0,
@@ -1948,8 +1925,8 @@ function SceneController({
       sorryAbsorb: 0,
       pandaReveal: 0,
       pandaMood: 0,
-      pandaOffsetY: 0,
-      pandaScale: 1,
+      pandaOffsetY: 0.08,
+      pandaScale: 1.0,
       finaleProgress: 0,
     });
 
@@ -1958,32 +1935,68 @@ function SceneController({
       onComplete: () => {
         if (!completedRef.current) {
           completedRef.current = true;
+          onPhaseLabel?.("");
           onIntroComplete();
         }
       },
     });
 
-    // Walk forward through the moonlit Sakura Tunnel -> transition straight to Questions
+    // 1. Glide forward through the 3D Sakura Tunnel (moonlit avenue, Torii gates, lanterns)
     tl.to(c, {
       tunnelProgress: 1,
-      duration: tc.tunnelWalkDuration,
+      duration: tc.tunnelGlideDuration,
       ease: "sine.inOut",
       onStart: () => {
         void audioManager.setMusicStage("intro_ambient");
+        void audioManager.playSfx("floating_words");
       },
-    });
+    })
+      // 2. At the end of the Sakura Tunnel, assemble and display "HAPPY NEW YEAR"
+      .to(
+        c,
+        {
+          hnyAppear: 1,
+          duration: tc.hnyAppearDuration,
+          ease: "power2.out",
+        },
+        "-=2.4"
+      )
+      .to(
+        c,
+        {
+          hnyForm: 1,
+          duration: tc.hnyFormDuration,
+          ease: "power3.inOut",
+          onStart: () => {
+            void audioManager.setMusicStage("new_year_formation");
+            void audioManager.playSfx("word_formation");
+          },
+          onComplete: () => {
+            void audioManager.playSfx("new_year_chime");
+          },
+        },
+        "-=1.0"
+      )
+      .to({}, { duration: tc.hnyHoldDuration })
+      // 3. Smoothly dissolve into #90D5FF and begin Questions
+      .to(c, {
+        hnyDissolve: 1,
+        tunnelVisible: 0,
+        duration: tc.hnyToQuestionsDuration,
+        ease: "power2.inOut",
+      });
 
     timelineRef.current = tl;
   };
 
-  // STAGE 3 (After Last Question): SORRY words -> SORRY formation -> 3D Red Panda holding SORRY placard!
+  // After Last Question: SORRY words -> SORRY formation -> 3D Red Panda holding SORRY placard!
   const runSorryFinaleTimeline = () => {
     if (timelineRef.current) timelineRef.current.kill();
     const c = choreography.current;
     const tc = ANIMATION_CONFIG.timeline;
 
     gsap.set(c, {
-      tunnelProgress: 1,
+      tunnelVisible: 0,
       hnyDissolve: 1,
       sorryAppear: 0,
       sorryTextForm: 0,
@@ -1993,9 +2006,9 @@ function SceneController({
       sorryAbsorb: 0,
       pandaReveal: 0,
       pandaMood: 0,
-      pandaOffsetY: 0.45,
+      pandaOffsetY: 0.44,
       pandaScale: 0.94,
-      finaleProgress: 0.35,
+      finaleProgress: 0.25,
     });
 
     const tl = gsap.timeline();
@@ -2008,18 +2021,14 @@ function SceneController({
         void audioManager.playSfx("sorry_transition");
       },
     })
-      .to(
-        c,
-        {
-          sorryTextForm: 1,
-          duration: tc.sorryTextFormDuration,
-          ease: "power3.inOut",
-          onStart: () => {
-            void audioManager.playSfx("word_formation");
-          },
+      .to(c, {
+        sorryTextForm: 1,
+        duration: tc.sorryTextFormDuration,
+        ease: "power3.inOut",
+        onStart: () => {
+          void audioManager.playSfx("word_formation");
         },
-        "-=0.4"
-      )
+      })
       .to({}, { duration: tc.sorryTextHoldDuration })
       .to(c, {
         sorryTextDisperse: 1,
@@ -2035,7 +2044,6 @@ function SceneController({
         },
         "<+=0.4"
       )
-      .to({}, { duration: tc.sorryPandaHoldDuration })
       .to(c, {
         sorryTint: 1,
         duration: tc.sorryTintDuration,
@@ -2054,7 +2062,6 @@ function SceneController({
           ease: "power2.inOut",
           onComplete: () => {
             void audioManager.setMusicStage("final_surprise");
-            void audioManager.playSfx("panda_appearance");
             void audioManager.playSfx("final_effect");
           },
         },
@@ -2068,9 +2075,7 @@ function SceneController({
   useEffect(() => {
     if (stage === "final_surprise") {
       runSorryFinaleTimeline();
-      return () => {
-        timelineRef.current?.kill();
-      };
+      return;
     }
 
     if (isRestoredPartial) {
@@ -2089,10 +2094,11 @@ function SceneController({
     if (skipSignal === 0) return;
     if (timelineRef.current) timelineRef.current.kill();
     gsap.to(choreography.current, {
+      tunnelVisible: 0,
       tunnelProgress: 1,
       hnyDissolve: 1,
-      duration: 0.7,
-      ease: "power2.out",
+      duration: 0.8,
+      ease: "power3.inOut",
       onComplete: () => {
         if (!completedRef.current) {
           completedRef.current = true;
@@ -2110,10 +2116,11 @@ function SceneController({
   }, [replaySignal]);
 
   useEffect(() => {
+    const c = choreography.current;
     if (stage === "questions") {
       void audioManager.setMusicStage("questions");
-      gsap.to(choreography.current, {
-        tunnelProgress: 1,
+      gsap.to(c, {
+        tunnelVisible: 0,
         hnyDissolve: 1,
         pandaReveal: 0,
         finaleProgress: 0,
@@ -2128,41 +2135,41 @@ function SceneController({
 
   return (
     <>
-      <color attach="background" args={[ANIMATION_CONFIG.tunnel.fogHex]} />
-      <fog attach="fog" args={[ANIMATION_CONFIG.tunnel.fogHex, 9, 25]} />
+      <color attach="background" args={["#1d132f"]} />
+      <fog attach="fog" args={["#1d132f", 10, 28]} />
 
-      <hemisphereLight args={["#ffdfed", "#231736", 1.05]} />
+      <hemisphereLight args={["#eef8ff", "#65587f", 1.15]} />
       <directionalLight
         position={[4.2, 5.8, 5.5]}
-        intensity={1.9}
-        color="#ffe6d4"
+        intensity={2.1}
+        color="#fff6ea"
         castShadow
         shadow-mapSize-width={1024}
         shadow-mapSize-height={1024}
         shadow-radius={4}
       />
-      <directionalLight position={[-4.5, 2.8, -3.5]} intensity={1.15} color="#ffb7d5" />
-      <directionalLight position={[0, -2.5, 4]} intensity={0.45} color="#e2cbf5" />
+      <directionalLight position={[-4.5, 2.8, -3.5]} intensity={1.15} color="#ffdcc4" />
+      <directionalLight position={[0, -2.5, 4]} intensity={0.42} color="#ccebff" />
 
       <Environment resolution={256} frames={1}>
-        <Lightformer form="ring" intensity={1.35} color="#ffebf4" scale={8} position={[0, 6, 4]} target={[0, 0, 0]} />
-        <Lightformer form="rect" intensity={1.5} color="#ffe8d6" scale={[6, 4, 1]} position={[5, 2, 5]} target={[0, 0, 0]} />
-        <Lightformer form="rect" intensity={0.95} color="#c9b4f0" scale={[8, 6, 1]} position={[-5, 1, -4]} target={[0, 0, 0]} />
+        <Lightformer form="ring" intensity={1.5} color="#ffffff" scale={8} position={[0, 6, 4]} target={[0, 0, 0]} />
+        <Lightformer form="rect" intensity={1.8} color="#fff4e4" scale={[6, 4, 1]} position={[5, 2, 5]} target={[0, 0, 0]} />
+        <Lightformer form="rect" intensity={1.0} color="#d6efff" scale={[8, 6, 1]} position={[-5, 1, -4]} target={[0, 0, 0]} />
       </Environment>
 
       <CameraRig choreography={choreography} />
-      <SakuraTunnelEnvironment choreography={choreography} />
+      <SakuraTunnelOpening choreography={choreography} />
       <WordCloudEngine choreography={choreography} />
       <RedPanda choreography={choreography} happyPulseRef={happyPulseRef} />
       <AmbientSparkles choreography={choreography} happyPulseRef={happyPulseRef} />
 
       <ContactShadows
-        position={[0, -1.04 + (stage === "final_surprise" ? 0.45 : 0.0), 0]}
-        opacity={stage === "final_surprise" ? 0.28 : 0.0}
+        position={[0, -1.04 + (stage === "final_surprise" ? 0.42 : 0.08), 0]}
+        opacity={stage === "final_surprise" ? 0.24 : 0.0}
         scale={6.5}
         blur={2.6}
         far={3.5}
-        color="#120b1f"
+        color="#234866"
       />
     </>
   );
@@ -2170,17 +2177,17 @@ function SceneController({
 
 export default function ExperienceCanvas(props: ExperienceCanvasProps) {
   return (
-    <div className="fixed inset-0 z-0 w-full h-full bg-[#1D132F]" aria-hidden="true">
+    <div className="fixed inset-0 z-0 w-full h-full bg-[#90D5FF]" aria-hidden="true">
       <Canvas
         shadows
         dpr={[1, 2]}
-        camera={{ position: [0, 0.55, 10.5], fov: 42, near: 0.1, far: 70 }}
+        camera={{ position: [0, 0.55, 19.0], fov: 42, near: 0.1, far: 80 }}
         gl={{
           antialias: true,
           alpha: false,
           powerPreference: "high-performance",
           toneMapping: THREE.ACESFilmicToneMapping,
-          toneMappingExposure: 1.05,
+          toneMappingExposure: 1.06,
         }}
       >
         <SceneController {...props} />
