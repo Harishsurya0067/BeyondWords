@@ -1981,7 +1981,6 @@ function SceneController({
 
   return (
     <>
-      <color attach="background" args={["#90D5FF"]} />
       <fog attach="fog" args={["#90D5FF", 12, 26]} />
 
       <hemisphereLight args={["#eef8ff", "#78a5c4", 1.15]} />
@@ -2022,14 +2021,14 @@ function SceneController({
 
 export default function ExperienceCanvas(props: ExperienceCanvasProps) {
   return (
-    <div className="fixed inset-0 z-0 w-full h-full bg-[#90D5FF]" aria-hidden="true">
+    <div className="fixed inset-0 z-10 w-full h-full bg-transparent" aria-hidden="true">
       <Canvas
         shadows
         dpr={[1, 2]}
         camera={{ position: [0, 0.18, 7.6], fov: 40, near: 0.1, far: 60 }}
         gl={{
           antialias: true,
-          alpha: false,
+          alpha: true,
           powerPreference: "high-performance",
           toneMapping: THREE.ACESFilmicToneMapping,
           toneMappingExposure: 1.06,
