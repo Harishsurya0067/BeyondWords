@@ -113,31 +113,36 @@ export function EscapingNoButton({
 
             void audioManager.playSfx("cursor_whoosh");
 
-            // Smooth horizontal flow ahead of cursor (gentle Y cushion only, never wild up/down jumps)
+            // Smooth 2D radial flow away from cursor in all directions (left, right, up, down, diagonal)
             const strength = (TRIGGER_RADIUS - dist) / TRIGGER_RADIUS;
-            const pushDirX = dx >= 0 ? 1 : -1;
-            const targetPushX = pushDirX * (16 + strength * 26);
-            const targetPushY = Math.max(-14, Math.min(14, (dy / Math.max(20, dist)) * 12 * strength));
+            const ux = dist > 1 ? dx / dist : Math.random() - 0.5;
+            const uy = dist > 1 ? dy / dist : -1;
+            const force = 18 + strength * 28;
 
-            cur.vx += targetPushX * 0.22;
-            cur.vy += targetPushY * 0.14;
+            cur.vx += ux * force * 0.24;
+            cur.vy += uy * force * 0.24;
           }
         }
 
-        // Smooth damping & keep gently near initial row if not actively pushed
-        cur.vx *= 0.84;
-        cur.vy *= 0.80;
-        cur.y += (0 - cur.y) * 0.04;
+        // Smooth damping (keeps gliding smoothly in all directions across the screen)
+        cur.vx *= 0.85;
+        cur.vy *= 0.85;
 
         let nextX = cur.x + cur.vx;
         let nextY = cur.y + cur.vy;
 
-        // Clamp safely inside viewport margins and keep vertical drift subtle (±24px)
+        // Clamp safely inside the full viewport margins in all directions
         const margin = 24;
         const minX = margin - restLeft;
         const maxX = Math.max(minX, window.innerWidth - w - margin - restLeft);
+        const minY = margin - restTop;
+        const maxY = Math.max(minY, window.innerHeight - h - margin - restTop);
         nextX = Math.min(maxX, Math.max(minX, nextX));
-        nextY = Math.min(24, Math.max(-24, nextY));
+        nextY = Math.min(maxY, Math.max(minY, nextY));
+
+        // Bounce softly off viewport edges so it never gets pinned
+        if (nextX <= minX || nextX >= maxX) cur.vx *= -0.45;
+        if (nextY <= minY || nextY >= maxY) cur.vy *= -0.45;
 
         // Never overlap the YES button
         const yesRef = protectedRefs[1]?.current;
@@ -145,9 +150,15 @@ export function EscapingNoButton({
           const yr = yesRef.getBoundingClientRect();
           const nextLeft = restLeft + nextX;
           const nextRight = nextLeft + w;
-          const overlapH = !(nextRight + 10 < yr.left || nextLeft - 10 > yr.right);
-          if (overlapH) {
-            // Slide cleanly forward to the right of YES (or left if near right edge)
+          const nextTop = restTop + nextY;
+          const nextBottom = nextTop + h;
+          const overlapYes = !(
+            nextRight + 10 < yr.left ||
+            nextLeft - 10 > yr.right ||
+            nextBottom + 10 < yr.top ||
+            nextTop - 10 > yr.bottom
+          );
+          if (overlapYes) {
             const rightSideX = yr.right + 16 - restLeft;
             const leftSideX = yr.left - w - 16 - restLeft;
             nextX = rightSideX <= maxX ? rightSideX : Math.max(minX, leftSideX);
