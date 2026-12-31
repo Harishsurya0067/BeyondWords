@@ -71,6 +71,58 @@ export function sampleHappyNewYearTargets(count: number): TextFormationData {
   return { positions, count };
 }
 
+/**
+ * Samples pixel coordinates from an offscreen canvas rendering "SORRY"
+ * so thousands of floating "SORRY" words form giant readable typography
+ * in the Sakura garden before dispersing and sculpting the 3D red panda.
+ */
+export function sampleSorryTextTargets(count: number): TextFormationData {
+  const width = 960;
+  const height = 340;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d")!;
+
+  ctx.clearRect(0, 0, width, height);
+  ctx.fillStyle = "#000000";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = `800 220px "Space Grotesk", "Inter", Arial Black, system-ui, sans-serif`;
+  ctx.fillText("SORRY", width / 2, height / 2);
+
+  const img = ctx.getImageData(0, 0, width, height).data;
+  const pixels: Array<[number, number]> = [];
+  const step = 3;
+
+  for (let y = 0; y < height; y += step) {
+    for (let x = 0; x < width; x += step) {
+      if (img[(y * width + x) * 4 + 3] > 110) {
+        pixels.push([x, y]);
+      }
+    }
+  }
+
+  const rand = mulberry32(3031);
+  const positions = new Float32Array(count * 3);
+  const worldWidth = 7.4;
+  const worldHeight = worldWidth * (height / width);
+
+  for (let i = 0; i < count; i++) {
+    const pick = pixels.length > 0 ? pixels[Math.floor(rand() * pixels.length)] : [width / 2, height / 2];
+    const jitterX = (rand() - 0.5) * 2.2;
+    const jitterY = (rand() - 0.5) * 2.2;
+    const nx = (pick[0] + jitterX) / width - 0.5;
+    const ny = 0.5 - (pick[1] + jitterY) / height;
+
+    positions[i * 3] = nx * worldWidth;
+    positions[i * 3 + 1] = ny * worldHeight + 0.35;
+    positions[i * 3 + 2] = (rand() - 0.5) * 0.35;
+  }
+
+  return { positions, count };
+}
+
 export interface PandaFormationData {
   positions: Float32Array;
   colors: Float32Array;

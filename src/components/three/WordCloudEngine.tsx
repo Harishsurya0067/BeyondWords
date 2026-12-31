@@ -4,21 +4,28 @@ import React, { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { createWordTexture } from "./textures";
-import { sampleHappyNewYearTargets, samplePandaSurfaceTargets } from "./samplers";
+import {
+  sampleHappyNewYearTargets,
+  samplePandaSurfaceTargets,
+  sampleSorryTextTargets,
+} from "./samplers";
 
 export interface ChoreographyState {
-  hnyAppear: number;       // 0..1 words fade/spawn scattered across sky
-  hnyForm: number;         // 0..1 words fly to center and form readable "HAPPY NEW YEAR"
-  hnyDissolve: number;     // 0..1 formation breaks apart gracefully outward
-  sorryAppear: number;     // 0..1 thousands of "SORRY" words fill the screen
-  sorryForm: number;       // 0..1 "SORRY" words construct 3D red panda shape
-  sorryTint: number;       // 0..1 "SORRY" words shift from ink-black to fur colors
-  sorryAbsorb: number;     // 0..1 words knit/shrink into the real fur coat
-  pandaReveal: number;     // 0..1 real 3D red panda shell fur reveals from heart outward
-  pandaMood: number;       // 0 = sad/apologetic, 1 = soft joyful/warm finale
-  pandaOffsetY: number;    // vertical framing shift (0 center, positive slightly higher during Qs)
-  pandaScale: number;      // scale shift for framing
-  finaleProgress: number;  // 0..1 warm lantern/word celebration halo in finale
+  hnyAppear: number;          // 0..1 words fade/spawn scattered across sky
+  hnyForm: number;            // 0..1 words fly to center and form readable "HAPPY NEW YEAR"
+  hnyDissolve: number;        // 0..1 formation breaks apart gracefully outward
+  sakuraProgress: number;     // 0 = #90D5FF HNY sky, 0.48 = warm sunset + Sakura garden, 1.0 = lavender twilight
+  sorryAppear: number;        // 0..1 thousands of "SORRY" words fill the screen
+  sorryTextForm: number;      // 0..1 "SORRY" words form giant readable "SORRY" typography
+  sorryTextDisperse: number;  // 0..1 "SORRY" typography disperses into flowing particles
+  sorryForm: number;          // 0..1 "SORRY" words construct 3D red panda shape
+  sorryTint: number;          // 0..1 "SORRY" words shift from ink-black to fur colors
+  sorryAbsorb: number;        // 0..1 words knit/shrink into the real fur coat
+  pandaReveal: number;        // 0..1 real 3D red panda shell fur reveals from heart outward
+  pandaMood: number;          // 0 = sad/apologetic, 1 = soft joyful/warm finale
+  pandaOffsetY: number;       // vertical framing shift
+  pandaScale: number;         // scale shift for framing
+  finaleProgress: number;     // 0..1 warm lantern/word celebration halo in finale
 }
 
 interface WordCloudEngineProps {
@@ -140,6 +147,7 @@ const HNY_FRAGMENT_SHADER = /* glsl */ `
 
 const SORRY_VERTEX_SHADER = /* glsl */ `
   attribute vec3 aStartPos;
+  attribute vec3 aTextTargetPos;
   attribute vec3 aTargetPos;
   attribute vec3 aFurColor;
   attribute float aScale;
@@ -149,6 +157,8 @@ const SORRY_VERTEX_SHADER = /* glsl */ `
 
   uniform float uTime;
   uniform float uAppear;
+  uniform float uTextForm;
+  uniform float uTextDisperse;
   uniform float uForm;
   uniform float uTint;
   uniform float uAbsorb;
@@ -167,10 +177,27 @@ const SORRY_VERTEX_SHADER = /* glsl */ `
     vUv = uv;
 
     float localAppear = clamp((uAppear - aDelay * 0.5) / 0.5, 0.0, 1.0);
+    float localTextForm = clamp((uTextForm - aDelay * 0.36) / max(0.001, 1.0 - aDelay * 0.36), 0.0, 1.0);
+    float textFormEased = easeInOutQuart(localTextForm);
+
+    float localDisperse = clamp((uTextDisperse - aDelay * 0.32) / max(0.001, 1.0 - aDelay * 0.32), 0.0, 1.0);
+    float disperseEased = easeInOutQuart(localDisperse);
+
     float localForm = clamp((uForm - aDelay * 0.38) / max(0.001, 1.0 - aDelay * 0.38), 0.0, 1.0);
     float formEased = easeInOutQuart(localForm);
 
-    // Organic vortex swirl while rushing toward center to sculpt the red panda
+    // Stage A: Scattered SORRY words -> giant readable "SORRY" typography
+    vec3 textPos = mix(aStartPos, aTextTargetPos, textFormEased);
+
+    // Stage B: Disperse "SORRY" typography into swirling breeze trajectories
+    vec3 disperseTarget = vec3(
+      aStartPos.x * 0.85 + sin(aPhase * 2.1) * 1.4,
+      aStartPos.y * 0.75 + 0.6,
+      aStartPos.z * 0.75
+    );
+    vec3 midSwirl = mix(textPos, disperseTarget, disperseEased);
+
+    // Organic vortex swirl while rushing from dispersed breeze -> 3D red panda
     float vortex = sin(formEased * 3.14159265) * 1.45;
     vec3 swirl = vec3(
       cos(aPhase + uTime * 0.7 + formEased * 4.2) * vortex,
@@ -178,11 +205,12 @@ const SORRY_VERTEX_SHADER = /* glsl */ `
       sin(aPhase * 0.9 + formEased * 3.6) * vortex
     );
 
-    float idleDrift = mix(1.0, 0.03, formEased);
+    float inTextHold = textFormEased * (1.0 - disperseEased);
+    float idleDrift = mix(1.0, 0.025, max(formEased, inTextHold));
     vec3 drift = vec3(
-      sin(uTime * aSpeed * 0.8 + aPhase) * 1.1,
-      cos(uTime * aSpeed * 0.65 + aPhase * 1.5) * 0.8,
-      sin(uTime * aSpeed * 0.5 + aPhase * 0.7) * 0.65
+      sin(uTime * aSpeed * 0.8 + aPhase) * 1.05,
+      cos(uTime * aSpeed * 0.65 + aPhase * 1.5) * 0.75,
+      sin(uTime * aSpeed * 0.5 + aPhase * 0.7) * 0.6
     ) * idleDrift;
 
     vec3 targetScaled = aTargetPos * uPandaScale + vec3(0.0, uPandaOffsetY, 0.0);
@@ -193,16 +221,16 @@ const SORRY_VERTEX_SHADER = /* glsl */ `
     float absorbEased = smoothstep(0.0, 1.0, localAbsorb);
 
     vec3 inwardPull = normalize(aTargetPos + vec3(0.0001)) * (-0.09 * absorbEased);
-    vec3 pos = mix(aStartPos, targetScaled, formEased) + drift + swirl + inwardPull;
+    vec3 pos = mix(midSwirl, targetScaled, formEased) + drift + swirl + inwardPull;
 
     // Tiny breathing motion once assembled into the panda silhouette
     float breathe = sin(uTime * 1.9) * 0.025 * formEased;
     pos.y += breathe * smoothstep(-1.0, 1.2, aTargetPos.y);
 
-    float tilt = mix(sin(uTime * aSpeed + aPhase) * 0.55, 0.0, formEased);
+    float tilt = mix(sin(uTime * aSpeed + aPhase) * 0.48, 0.0, max(formEased, inTextHold));
     float ct = cos(tilt);
     float st = sin(tilt);
-    float sizeFactor = mix(1.7, 0.92, formEased) * (1.0 - absorbEased * 0.82);
+    float sizeFactor = mix(1.6, 0.92, max(formEased, inTextHold * 0.88)) * (1.0 - absorbEased * 0.82);
     vec2 localQuad = position.xy * aScale * sizeFactor;
     vec2 rotated = vec2(localQuad.x * ct - localQuad.y * st, localQuad.x * st + localQuad.y * ct);
 
@@ -215,7 +243,7 @@ const SORRY_VERTEX_SHADER = /* glsl */ `
     float tintWave = clamp(uTint * 1.35 - distFromHeart * 0.18, 0.0, 1.0);
     vColor = mix(inkColor, aFurColor, smoothstep(0.0, 1.0, max(tintWave, absorbEased * 0.85)));
 
-    float alpha = smoothstep(0.0, 1.0, localAppear) * mix(0.85, 0.97, formEased) * (1.0 - absorbEased);
+    float alpha = smoothstep(0.0, 1.0, localAppear) * mix(0.85, 0.98, max(formEased, inTextHold)) * (1.0 - absorbEased);
     vAlpha = alpha;
   }
 `;
@@ -296,6 +324,7 @@ export function WordCloudEngine({ choreography }: WordCloudEngineProps) {
     hnyGeo.instanceCount = HNY_COUNT;
 
     // --- Build SORRY Instanced Geometry ---
+    const sorryTextData = sampleSorryTextTargets(SORRY_COUNT);
     const pandaData = samplePandaSurfaceTargets(SORRY_COUNT);
     const sRand = mulberry32(202);
     const sGeo = new THREE.InstancedBufferGeometry();
@@ -326,6 +355,7 @@ export function WordCloudEngine({ choreography }: WordCloudEngineProps) {
     }
 
     sGeo.setAttribute("aStartPos", new THREE.InstancedBufferAttribute(sStart, 3));
+    sGeo.setAttribute("aTextTargetPos", new THREE.InstancedBufferAttribute(sorryTextData.positions, 3));
     sGeo.setAttribute("aTargetPos", new THREE.InstancedBufferAttribute(pandaData.positions, 3));
     sGeo.setAttribute("aFurColor", new THREE.InstancedBufferAttribute(pandaData.colors, 3));
     sGeo.setAttribute("aScale", new THREE.InstancedBufferAttribute(sScale, 1));
@@ -366,6 +396,8 @@ export function WordCloudEngine({ choreography }: WordCloudEngineProps) {
     if (sorryMatRef.current) {
       sorryMatRef.current.uniforms.uTime.value = t;
       sorryMatRef.current.uniforms.uAppear.value = c.sorryAppear;
+      sorryMatRef.current.uniforms.uTextForm.value = c.sorryTextForm;
+      sorryMatRef.current.uniforms.uTextDisperse.value = c.sorryTextDisperse;
       sorryMatRef.current.uniforms.uForm.value = c.sorryForm;
       sorryMatRef.current.uniforms.uTint.value = c.sorryTint;
       sorryMatRef.current.uniforms.uAbsorb.value = c.sorryAbsorb;
@@ -391,6 +423,8 @@ export function WordCloudEngine({ choreography }: WordCloudEngineProps) {
       uMap: { value: sorryTexture },
       uTime: { value: 0 },
       uAppear: { value: 0 },
+      uTextForm: { value: 0 },
+      uTextDisperse: { value: 0 },
       uForm: { value: 0 },
       uTint: { value: 0 },
       uAbsorb: { value: 0 },

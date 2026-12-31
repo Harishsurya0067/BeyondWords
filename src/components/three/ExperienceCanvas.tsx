@@ -8,6 +8,7 @@ import gsap from "gsap";
 import { WordCloudEngine, type ChoreographyState } from "./WordCloudEngine";
 import { RedPanda } from "./RedPanda";
 import { AmbientSparkles } from "./AmbientSparkles";
+import { SakuraGarden } from "./SakuraGarden";
 import { audioManager } from "@/lib/audio/AudioManager";
 
 export type ExperienceStage =
@@ -56,7 +57,10 @@ function SceneController({
     hnyAppear: 0,
     hnyForm: 0,
     hnyDissolve: 0,
+    sakuraProgress: 0,
     sorryAppear: 0,
+    sorryTextForm: 0,
+    sorryTextDisperse: 0,
     sorryForm: 0,
     sorryTint: 0,
     sorryAbsorb: 0,
@@ -82,7 +86,10 @@ function SceneController({
         hnyAppear: 0,
         hnyForm: 1,
         hnyDissolve: 1,
+        sakuraProgress: 1,
         sorryAppear: 1,
+        sorryTextForm: 1,
+        sorryTextDisperse: 1,
         sorryForm: 1,
         sorryTint: 1,
         sorryAbsorb: 1,
@@ -101,7 +108,10 @@ function SceneController({
       hnyAppear: 0,
       hnyForm: 0,
       hnyDissolve: 0,
+      sakuraProgress: 0,
       sorryAppear: 0,
+      sorryTextForm: 0,
+      sorryTextDisperse: 0,
       sorryForm: 0,
       sorryTint: 0,
       sorryAbsorb: 0,
@@ -129,14 +139,15 @@ function SceneController({
     if (prefersReduced) {
       tl.to(c, { hnyAppear: 1, hnyForm: 1, duration: 0.8, ease: "power2.out" })
         .to({}, { duration: 1.4 })
-        .to(c, { hnyDissolve: 1, sorryAppear: 1, sorryForm: 1, duration: 0.9 })
+        .to(c, { hnyDissolve: 1, sakuraProgress: 0.65, sorryAppear: 1, sorryTextForm: 1, duration: 0.9 })
+        .to(c, { sorryTextDisperse: 1, sorryForm: 1, sakuraProgress: 1, duration: 0.9 })
         .to(c, { sorryTint: 1, sorryAbsorb: 1, pandaReveal: 1, duration: 1.0 })
         .to({}, { duration: 0.6 });
       timelineRef.current = tl;
       return;
     }
 
-    // 1. Thousands of "HAPPY NEW YEAR" words appear scattered across sky
+    // STAGE 1: HAPPY NEW YEAR PARTICLE INTRODUCTION (Preserved untouched!)
     tl.to(c, {
       hnyAppear: 1,
       duration: 1.5,
@@ -147,7 +158,6 @@ function SceneController({
         void audioManager.playSfx("floating_words");
       },
     })
-      // 2. Gradually attract words into center to assemble giant readable "HAPPY NEW YEAR"
       .to(
         c,
         {
@@ -164,9 +174,10 @@ function SceneController({
         },
         "+=0.35"
       )
-      // 3. Hold the crisp composition briefly so it sinks in emotionally
+      // Hold completed HAPPY NEW YEAR composition briefly
       .to({}, { duration: 2.0 })
-      // 4. Dissolve "HAPPY NEW YEAR" outward while thousands of floating "SORRY" words enter
+
+      // STAGE 2: TRANSITION FROM NEW YEAR TO SAKURA GARDEN & SORRY
       .to(c, {
         hnyDissolve: 1,
         duration: 2.0,
@@ -179,31 +190,63 @@ function SceneController({
       .to(
         c,
         {
+          sakuraProgress: 0.52, // #90D5FF -> warm golden-pink sunset + Sakura garden rising
+          duration: 2.8,
+          ease: "power2.inOut",
+        },
+        "<+=0.3"
+      )
+
+      // STAGE 3: CHERRY BLOSSOM SORRY EXPERIENCE
+      .to(
+        c,
+        {
           sorryAppear: 1,
-          duration: 2.1,
+          duration: 1.8,
           ease: "power2.out",
           onStart: () => {
             void audioManager.playSfx("floating_words");
           },
         },
-        "<+=0.35"
+        "<+=0.6"
       )
-      // 5. Let SORRY words swirl softly across screen, then pull them into the 3D red panda shape
+      // Form giant readable "SORRY" typography in the Sakura garden
+      .to(c, {
+        sorryTextForm: 1,
+        duration: 2.4,
+        ease: "power3.inOut",
+        onStart: () => {
+          void audioManager.playSfx("word_formation");
+        },
+      })
+      .to({}, { duration: 1.25 })
+      // Disperse "SORRY" typography while sunset deepens into lavender twilight
+      .to(c, {
+        sorryTextDisperse: 1,
+        duration: 1.75,
+        ease: "power2.inOut",
+      })
+      .to(
+        c,
+        {
+          sakuraProgress: 1.0, // Warm sunset -> dreamy lavender twilight
+          duration: 3.4,
+          ease: "power2.inOut",
+        },
+        "<"
+      )
+      // Converge dispersed SORRY words into the 3D red panda silhouette
       .to(
         c,
         {
           sorryForm: 1,
-          duration: 3.6,
+          duration: 2.8,
           ease: "power3.inOut",
-          onStart: () => {
-            void audioManager.playSfx("word_formation");
-          },
         },
-        "+=0.45"
+        "<+=0.55"
       )
-      // 6. Brief breathtaking hold: red panda sculpted purely out of ink-black "SORRY" words
-      .to({}, { duration: 1.3 })
-      // 7. Physical word-to-fur morph: words shift to auburn/cream/espresso as fur shells knit outward
+      .to({}, { duration: 1.0 })
+      // Physical word-to-fur morph: words shift to auburn/cream/espresso as red panda emerges
       .to(c, {
         sorryTint: 1,
         duration: 1.35,
@@ -235,7 +278,7 @@ function SceneController({
         },
         "<+=0.15"
       )
-      // 8. Hold the sad apologetic 3D red panda facing viewer holding "SORRY"
+      // Hold sad apologetic 3D red panda in Sakura garden holding "SORRY" placard
       .to({}, { duration: 1.9 });
 
     timelineRef.current = tl;
@@ -248,7 +291,10 @@ function SceneController({
         hnyAppear: 0,
         hnyForm: 1,
         hnyDissolve: 1,
+        sakuraProgress: 1,
         sorryAppear: 1,
+        sorryTextForm: 1,
+        sorryTextDisperse: 1,
         sorryForm: 1,
         sorryTint: 1,
         sorryAbsorb: 1,
@@ -282,7 +328,10 @@ function SceneController({
     const c = choreography.current;
     gsap.to(c, {
       hnyDissolve: 1,
+      sakuraProgress: 1,
       sorryAppear: 1,
+      sorryTextForm: 1,
+      sorryTextDisperse: 1,
       sorryForm: 1,
       sorryTint: 1,
       sorryAbsorb: 1,
@@ -388,6 +437,7 @@ function SceneController({
       </Environment>
 
       <CameraRig choreography={choreography} />
+      <SakuraGarden choreography={choreography} />
       <WordCloudEngine choreography={choreography} />
       <RedPanda
         choreography={choreography}
