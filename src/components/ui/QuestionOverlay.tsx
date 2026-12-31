@@ -303,7 +303,38 @@ interface FinaleOverlayProps {
 
 export function FinaleOverlay({ closing, photos = [], onReplay }: FinaleOverlayProps) {
   const [photoIdx, setPhotoIdx] = useState(0);
-  const activePhoto = photos.length > 0 ? photos[photoIdx % photos.length] : null;
+  const [direction, setDirection] = useState(1);
+  const [paused, setPaused] = useState(false);
+
+  useEffect(() => {
+    if (photos.length <= 1 || paused) return;
+    const timer = window.setInterval(() => {
+      setDirection(1);
+      setPhotoIdx((i) => (i + 1) % photos.length);
+    }, 3800);
+    return () => window.clearInterval(timer);
+  }, [photos.length, paused]);
+
+  const count = photos.length;
+  const activeIdx = count > 0 ? ((photoIdx % count) + count) % count : 0;
+  const prevIdx = count > 1 ? (activeIdx - 1 + count) % count : -1;
+  const nextIdx = count > 1 ? (activeIdx + 1) % count : -1;
+
+  const activePhoto = count > 0 ? photos[activeIdx] : null;
+  const prevPhoto = prevIdx >= 0 ? photos[prevIdx] : null;
+  const nextPhoto = nextIdx >= 0 ? photos[nextIdx] : null;
+
+  const goPrev = () => {
+    if (count <= 1) return;
+    setDirection(-1);
+    setPhotoIdx((i) => (i - 1 + count) % count);
+  };
+
+  const goNext = () => {
+    if (count <= 1) return;
+    setDirection(1);
+    setPhotoIdx((i) => (i + 1) % count);
+  };
 
   return (
     <motion.div
@@ -312,38 +343,107 @@ export function FinaleOverlay({ closing, photos = [], onReplay }: FinaleOverlayP
       transition={{ delay: 0.9, duration: 1.0, ease: [0.22, 1, 0.36, 1] }}
       className="fixed inset-x-0 bottom-[3vh] sm:bottom-[5vh] z-20 flex flex-col items-center px-4 sm:px-6 pointer-events-none"
     >
-      <div className="sky-glass pointer-events-auto max-w-[650px] w-full rounded-[24px] sm:rounded-[30px] px-5 py-5 sm:px-9 sm:py-6 text-center overflow-visible">
+      <div className="sky-glass pointer-events-auto max-w-[680px] w-full rounded-[24px] sm:rounded-[30px] px-5 py-5 sm:px-9 sm:py-6 text-center overflow-visible">
         {activePhoto && (
-          <div className="mb-4 relative mx-auto max-w-[260px] sm:max-w-[300px]">
-            <div className="overflow-hidden rounded-2xl border-2 border-white/85 bg-white/60 shadow-[0_10px_28px_rgba(11,14,20,0.12)]">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={activePhoto.url}
-                alt={activePhoto.caption || "Memory"}
-                className="max-h-[190px] w-full object-cover"
-              />
-              {activePhoto.caption && (
-                <p className="px-3 py-1.5 text-xs font-medium text-[#0b0e14]/80 bg-white/75">
-                  {activePhoto.caption}
-                </p>
-              )}
-            </div>
-            {photos.length > 1 && (
-              <div className="mt-2 flex items-center justify-center gap-2">
+          <div
+            className="mb-4 relative mx-auto w-full max-w-[540px]"
+            onMouseEnter={() => setPaused(true)}
+            onMouseLeave={() => setPaused(false)}
+          >
+            <div className="relative flex items-center justify-center gap-2.5 sm:gap-4">
+              {/* Previous photo peek */}
+              {prevPhoto && (
                 <button
                   type="button"
-                  onClick={() => setPhotoIdx((i) => (i - 1 + photos.length) % photos.length)}
+                  onClick={goPrev}
+                  aria-label="View previous photo"
+                  className="hidden sm:block w-[108px] shrink-0 overflow-hidden rounded-xl border border-white/75 bg-white/50 opacity-65 hover:opacity-90 scale-90 hover:scale-95 transition-all duration-300 shadow-md cursor-pointer"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={prevPhoto.url}
+                    alt={prevPhoto.caption || "Previous memory"}
+                    className="h-[116px] w-full object-cover"
+                  />
+                </button>
+              )}
+
+              {/* Active center sliding photo */}
+              <div className="relative w-full max-w-[260px] sm:max-w-[280px] shrink-0 overflow-hidden rounded-2xl border-2 border-white/90 bg-white/70 shadow-[0_12px_32px_rgba(11,14,20,0.14)]">
+                <AnimatePresence mode="wait" initial={false} custom={direction}>
+                  <motion.div
+                    key={activePhoto.id}
+                    custom={direction}
+                    initial={{ opacity: 0, x: direction > 0 ? 48 : -48, scale: 0.96 }}
+                    animate={{ opacity: 1, x: 0, scale: 1 }}
+                    exit={{ opacity: 0, x: direction > 0 ? -48 : 48, scale: 0.96 }}
+                    transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={activePhoto.url}
+                      alt={activePhoto.caption || "Memory"}
+                      className="h-[175px] sm:h-[190px] w-full object-cover"
+                    />
+                    {activePhoto.caption && (
+                      <p className="px-3 py-1.5 text-xs font-medium text-[#0b0e14]/80 bg-white/80">
+                        {activePhoto.caption}
+                      </p>
+                    )}
+                  </motion.div>
+                </AnimatePresence>
+              </div>
+
+              {/* Afterward (next) photo peek */}
+              {nextPhoto && (
+                <button
+                  type="button"
+                  onClick={goNext}
+                  aria-label="View next photo"
+                  className="hidden sm:block w-[108px] shrink-0 overflow-hidden rounded-xl border border-white/75 bg-white/50 opacity-65 hover:opacity-90 scale-90 hover:scale-95 transition-all duration-300 shadow-md cursor-pointer"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={nextPhoto.url}
+                    alt={nextPhoto.caption || "Next memory"}
+                    className="h-[116px] w-full object-cover"
+                  />
+                </button>
+              )}
+            </div>
+
+            {count > 1 && (
+              <div className="mt-2.5 flex items-center justify-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={goPrev}
                   aria-label="Previous photo"
                   className="flex h-6 w-6 items-center justify-center rounded-full bg-white/75 hover:bg-white text-[#0b0e14] shadow-sm transition cursor-pointer"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" aria-hidden="true" />
                 </button>
-                <span className="text-[11px] font-medium text-[#0b0e14]/60">
-                  {(photoIdx % photos.length) + 1} / {photos.length}
-                </span>
+                <div className="flex items-center gap-1.5">
+                  {photos.map((p, idx) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => {
+                        setDirection(idx >= activeIdx ? 1 : -1);
+                        setPhotoIdx(idx);
+                      }}
+                      aria-label={`Go to photo ${idx + 1}`}
+                      className={[
+                        "h-1.5 rounded-full transition-all cursor-pointer",
+                        idx === activeIdx
+                          ? "w-4 bg-[#ff4f97]"
+                          : "w-1.5 bg-[#0b0e14]/25 hover:bg-[#0b0e14]/45",
+                      ].join(" ")}
+                    />
+                  ))}
+                </div>
                 <button
                   type="button"
-                  onClick={() => setPhotoIdx((i) => (i + 1) % photos.length)}
+                  onClick={goNext}
                   aria-label="Next photo"
                   className="flex h-6 w-6 items-center justify-center rounded-full bg-white/75 hover:bg-white text-[#0b0e14] shadow-sm transition cursor-pointer"
                 >

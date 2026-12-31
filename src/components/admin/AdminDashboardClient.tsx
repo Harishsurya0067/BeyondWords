@@ -196,28 +196,42 @@ export function AdminDashboardClient({ admin }: AdminDashboardClientProps) {
   }, [fetchConfig, fetchSongs, fetchPhotos]);
 
   const handleUploadPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const files = Array.from(e.target.files ?? []);
     e.target.value = "";
-    if (!file) return;
+    if (files.length === 0) return;
     setUploadingPhoto(true);
     setPhotoNotice(null);
+    let uploadedCount = 0;
+    let lastError: string | null = null;
     try {
-      const form = new FormData();
-      form.append("file", file);
-      if (photoCaption.trim()) {
-        form.append("caption", photoCaption.trim());
+      for (const file of files) {
+        const form = new FormData();
+        form.append("file", file);
+        if (photoCaption.trim()) {
+          form.append("caption", photoCaption.trim());
+        }
+        const res = await fetch("/api/admin/photos", { method: "POST", body: form });
+        const data = await res.json();
+        if (!res.ok) {
+          lastError = data?.error || `Failed to upload "${file.name}".`;
+        } else {
+          uploadedCount++;
+        }
       }
-      const res = await fetch("/api/admin/photos", { method: "POST", body: form });
-      const data = await res.json();
-      if (!res.ok) {
-        setPhotoNotice({ text: data?.error || "Photo upload failed.", isError: true });
-      } else {
+      if (uploadedCount > 0) {
         setPhotoCaption("");
-        setPhotoNotice({ text: `Uploaded "${data.photo.name}". It will appear in the Final Surprise!` });
         await fetchPhotos();
+        setPhotoNotice({
+          text:
+            uploadedCount === 1
+              ? "Uploaded 1 photo. It will appear in the Final Surprise!"
+              : `Uploaded ${uploadedCount} photos. They will appear as sliding images in the Final Surprise!`,
+        });
+      } else if (lastError) {
+        setPhotoNotice({ text: lastError, isError: true });
       }
     } catch {
-      setPhotoNotice({ text: "Network error while uploading photo.", isError: true });
+      setPhotoNotice({ text: "Network error while uploading photos.", isError: true });
     } finally {
       setUploadingPhoto(false);
     }
@@ -1226,9 +1240,10 @@ export function AdminDashboardClient({ admin }: AdminDashboardClientProps) {
                 ) : (
                   <Upload className="w-3.5 h-3.5" aria-hidden="true" />
                 )}
-                <span>{uploadingPhoto ? "Uploading..." : "Upload Photo"}</span>
+                <span>{uploadingPhoto ? "Uploading..." : "Upload Photos"}</span>
                 <input
                   type="file"
+                  multiple
                   accept=".jpg,.jpeg,.png,.webp,.gif,image/*"
                   disabled={uploadingPhoto}
                   onChange={handleUploadPhoto}
