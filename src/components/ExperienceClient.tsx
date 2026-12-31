@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { AnimatePresence, motion } from "framer-motion";
-import { Monitor, DatabaseZap, ArrowRight } from "lucide-react";
+import { DatabaseZap, ArrowRight } from "lucide-react";
 import type {
   AnswerDTO,
   ClosingConfigDTO,
@@ -18,15 +18,12 @@ import { audioManager } from "@/lib/audio/AudioManager";
 const ExperienceCanvas = dynamic(() => import("./three/ExperienceCanvas"), {
   ssr: false,
   loading: () => (
-    <div className="fixed inset-0 bg-[#90D5FF]" aria-hidden="true" />
+    <div className="fixed inset-0 bg-[#0B0A1A]" aria-hidden="true" />
   ),
 });
 
-const DESKTOP_MIN_WIDTH = 900;
-
 export function ExperienceClient() {
-  const [deviceCheckDone, setDeviceCheckDone] = useState(false);
-  const [isMobileOrSmall, setIsMobileOrSmall] = useState(false);
+  const [mounted, setMounted] = useState(false);
 
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [questions, setQuestions] = useState<QuestionDTO[]>([]);
@@ -61,20 +58,9 @@ export function ExperienceClient() {
     };
   }, []);
 
-  // Desktop & laptop only guard
+  // Mount full responsive WebGL & Audio experience across desktop, laptop, tablet, and mobile
   useEffect(() => {
-    const checkViewport = () => {
-      const narrow = window.innerWidth < DESKTOP_MIN_WIDTH;
-      const mobileUA =
-        /Android|webOS|iPhone|iPod|BlackBerry|IEMobile|Opera Mini/i.test(
-          navigator.userAgent
-        );
-      setIsMobileOrSmall(narrow || mobileUA);
-      setDeviceCheckDone(true);
-    };
-    checkViewport();
-    window.addEventListener("resize", checkViewport);
-    return () => window.removeEventListener("resize", checkViewport);
+    setMounted(true);
   }, []);
 
   // Load or restore real PostgreSQL session via GET /api/session
@@ -211,31 +197,10 @@ export function ExperienceClient() {
     setReplaySignal((n) => n + 1);
   };
 
-  // Show minimal unsupported-device screen on phones / narrow viewports
-  if (deviceCheckDone && isMobileOrSmall) {
-    return (
-      <main className="min-h-screen w-full bg-[#90D5FF] flex items-center justify-center p-8 text-center">
-        <div className="sky-glass max-w-md rounded-3xl p-8">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#0b0e14]/8 text-[#0b0e14]">
-            <Monitor className="h-6 w-6" aria-hidden="true" />
-          </div>
-          <h1 className="font-display text-xl font-bold text-[#0b0e14]">
-            Desktop Experience Only
-          </h1>
-          <p className="mt-3 text-sm leading-relaxed text-[#0b0e14]/75">
-            This interactive 3D New Year apology experience is crafted for desktop
-            and laptop screens. Please open this link on a computer to view it as
-            intended.
-          </p>
-        </div>
-      </main>
-    );
-  }
-
   return (
-    <main className="relative w-full h-screen overflow-hidden bg-[#90D5FF]">
+    <main className="relative w-full h-[100dvh] overflow-hidden bg-[#0B0A1A]">
       {/* Seamless Full-Screen 3D WebGL World */}
-      {deviceCheckDone && (
+      {mounted && (
         <ExperienceCanvas
           stage={stage}
           isRestoredPartial={isRestoredPartial}
@@ -247,7 +212,7 @@ export function ExperienceClient() {
       )}
 
       {/* Minimal Floating Top-Right Audio Control & Enable Sound */}
-      {deviceCheckDone && <AudioControls />}
+      {mounted && <AudioControls />}
 
       {/* Subtle Skip affordance only during intro (keeps screen minimal & clutter-free) */}
       <AnimatePresence>
@@ -255,12 +220,12 @@ export function ExperienceClient() {
           <motion.button
             type="button"
             initial={{ opacity: 0 }}
-            animate={{ opacity: 0.6 }}
+            animate={{ opacity: 0.7 }}
             exit={{ opacity: 0 }}
             whileHover={{ opacity: 1 }}
             transition={{ delay: 1.5, duration: 0.6 }}
             onClick={() => setSkipSignal((n) => n + 1)}
-            className="fixed bottom-6 right-7 z-30 inline-flex items-center gap-1 rounded-full bg-white/45 hover:bg-white/75 px-3.5 py-1.5 text-[11px] font-medium tracking-wider uppercase text-[#0b0e14] backdrop-blur-md border border-white/60 transition cursor-pointer"
+            className="fixed bottom-4 right-4 sm:bottom-6 sm:right-7 z-30 inline-flex items-center gap-1 rounded-full bg-white/80 hover:bg-white px-3.5 py-1.5 text-[11px] font-medium tracking-wider uppercase text-[#1a1220] backdrop-blur-md border border-white/80 shadow-sm transition cursor-pointer"
           >
             <span>Skip</span>
             <ArrowRight className="w-3 h-3" aria-hidden="true" />

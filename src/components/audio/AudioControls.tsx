@@ -51,7 +51,7 @@ export function AudioControls() {
             exit={{ opacity: 0, y: -10, scale: 0.94 }}
             transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
             onClick={handleEnableSound}
-            className="fixed top-6 right-7 z-40 inline-flex items-center gap-2 rounded-full sky-glass px-4 py-2 text-xs font-semibold text-[#0b0e14] hover:scale-[1.03] active:scale-[0.98] transition cursor-pointer shadow-sm"
+            className="fixed top-4 right-4 sm:top-6 sm:right-7 z-40 inline-flex items-center gap-2 rounded-full sky-glass px-3.5 py-2 text-xs font-semibold text-[#1a1220] hover:scale-[1.03] active:scale-[0.98] transition cursor-pointer shadow-sm"
           >
             <Sparkles className="w-3.5 h-3.5 text-[#ff4f97]" aria-hidden="true" />
             <span>Tap to Enable Sound</span>
@@ -61,7 +61,7 @@ export function AudioControls() {
 
       {/* Minimal Floating Top-Right Audio Control Pill & Expandable Panel */}
       {unlocked && (
-        <div className="fixed top-6 right-7 z-40 flex flex-col items-end gap-2">
+        <div className="fixed top-4 right-4 sm:top-6 sm:right-7 z-40 flex flex-col items-end gap-2">
           <div className="sky-glass inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[#0b0e14]">
             <button
               type="button"

@@ -78,7 +78,7 @@ export function QuestionOverlay({
   const activeError = localError || errorMessage;
 
   return (
-    <div className="fixed inset-x-0 bottom-[7vh] z-20 flex flex-col items-center justify-end px-6 pointer-events-none">
+    <div className="fixed inset-x-0 bottom-[3vh] sm:bottom-[6vh] z-20 flex flex-col items-center justify-end px-4 sm:px-6 pointer-events-none">
       <AnimatePresence mode="wait">
         <motion.div
           key={question.id}
@@ -87,7 +87,7 @@ export function QuestionOverlay({
           animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
           exit={{ opacity: 0, y: -18, scale: 0.97, filter: "blur(5px)" }}
           transition={{ duration: 0.52, ease: [0.22, 1, 0.36, 1] }}
-          className="sky-glass pointer-events-auto w-full max-w-[660px] rounded-[28px] px-8 py-7 text-center"
+          className="sky-glass pointer-events-auto w-full max-w-[660px] rounded-[24px] sm:rounded-[28px] px-5 py-5 sm:px-8 sm:py-7 text-center max-h-[50dvh] overflow-y-auto"
         >
           {/* Minimal step whisper */}
           <div className="mb-3 flex items-center justify-center gap-2">
@@ -100,7 +100,7 @@ export function QuestionOverlay({
           <h2
             ref={headingRef}
             tabIndex={-1}
-            className="font-display text-[1.28rem] sm:text-[1.46rem] font-semibold leading-[1.42] tracking-[-0.015em] text-[#0b0e14] outline-none"
+            className="font-display text-[1.08rem] sm:text-[1.42rem] font-semibold leading-[1.42] tracking-[-0.015em] text-[#1a1220] outline-none"
           >
             {question.text}
           </h2>
@@ -222,9 +222,9 @@ export function FinaleOverlay({ closing, onReplay }: FinaleOverlayProps) {
       initial={{ opacity: 0, y: 28, scale: 0.96 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ delay: 0.9, duration: 1.0, ease: [0.22, 1, 0.36, 1] }}
-      className="fixed inset-x-0 bottom-[6vh] z-20 flex flex-col items-center px-6 pointer-events-none"
+      className="fixed inset-x-0 bottom-[3vh] sm:bottom-[6vh] z-20 flex flex-col items-center px-4 sm:px-6 pointer-events-none"
     >
-      <div className="sky-glass pointer-events-auto max-w-[650px] w-full rounded-[30px] px-9 py-7 text-center">
+      <div className="sky-glass pointer-events-auto max-w-[650px] w-full rounded-[24px] sm:rounded-[30px] px-5 py-5 sm:px-9 sm:py-7 text-center max-h-[50dvh] overflow-y-auto">
         <div className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-[#ff4f97]/12 px-3 py-1 text-[11px] font-semibold tracking-[0.16em] uppercase text-[#b81d60]">
           <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
           <span>New Year Wish</span>
