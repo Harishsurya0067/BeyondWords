@@ -1,18 +1,102 @@
 "use client";
 
 import React, { useEffect, useRef } from "react";
-import { AnimatePresence, motion } from "framer-motion";
 import { audioManager } from "@/lib/audio/AudioManager";
 import { useAudio } from "@/hooks/useAudio";
+
+interface RibbonSpec {
+  freq: number;
+  speedMul: number;
+  phaseOffset: number;
+  ampScale: number;
+  yOffsetRatio: number;
+  color: string;
+  glowColor: string;
+  glowBlur: number;
+  lineWidth: number;
+  waveInfluence: number;
+}
+
+const RIBBONS: RibbonSpec[] = [
+  {
+    freq: 1.85,
+    speedMul: 0.72,
+    phaseOffset: 0.4,
+    ampScale: 0.75,
+    yOffsetRatio: -0.06,
+    color: "rgba(210, 65, 125, 0.28)",
+    glowColor: "rgba(255, 79, 151, 0.25)",
+    glowBlur: 8,
+    lineWidth: 1.2,
+    waveInfluence: 0.45,
+  },
+  {
+    freq: 2.35,
+    speedMul: 1.05,
+    phaseOffset: 1.8,
+    ampScale: 0.95,
+    yOffsetRatio: 0.04,
+    color: "rgba(255, 168, 130, 0.52)",
+    glowColor: "rgba(255, 150, 120, 0.45)",
+    glowBlur: 14,
+    lineWidth: 1.6,
+    waveInfluence: 0.75,
+  },
+  {
+    freq: 2.9,
+    speedMul: 0.88,
+    phaseOffset: 3.1,
+    ampScale: 0.85,
+    yOffsetRatio: -0.02,
+    color: "rgba(240, 234, 255, 0.48)",
+    glowColor: "rgba(255, 255, 255, 0.4)",
+    glowBlur: 12,
+    lineWidth: 1.4,
+    waveInfluence: 0.65,
+  },
+  {
+    freq: 2.1,
+    speedMul: 1.2,
+    phaseOffset: 4.5,
+    ampScale: 1.05,
+    yOffsetRatio: 0.02,
+    color: "rgba(255, 133, 179, 0.65)",
+    glowColor: "rgba(255, 79, 151, 0.55)",
+    glowBlur: 16,
+    lineWidth: 1.85,
+    waveInfluence: 0.85,
+  },
+  {
+    freq: 1.6,
+    speedMul: 0.95,
+    phaseOffset: 2.3,
+    ampScale: 1.15,
+    yOffsetRatio: 0.0,
+    color: "rgba(255, 79, 151, 0.72)",
+    glowColor: "rgba(255, 79, 151, 0.65)",
+    glowBlur: 18,
+    lineWidth: 2.1,
+    waveInfluence: 1.0,
+  },
+  {
+    freq: 1.45,
+    speedMul: 1.1,
+    phaseOffset: 0.0,
+    ampScale: 1.0,
+    yOffsetRatio: 0.01,
+    color: "rgba(255, 255, 255, 0.88)",
+    glowColor: "rgba(255, 255, 255, 0.8)",
+    glowBlur: 20,
+    lineWidth: 2.25,
+    waveInfluence: 1.1,
+  },
+];
 
 export function MusicWaveVisualizer() {
   const { unlocked, muted, musicPaused } = useAudio();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const dotRef = useRef<HTMLSpanElement | null>(null);
 
   useEffect(() => {
-    if (!unlocked) return;
-
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
@@ -42,40 +126,58 @@ export function MusicWaveVisualizer() {
     resize();
     window.addEventListener("resize", resize);
 
-    const drawLayer = (
+    const drawRibbon = (
       width: number,
       height: number,
-      centerY: number,
-      amp: number,
-      freq: number,
-      phaseOffset: number,
-      color: string,
-      lineWidth: number,
+      ribbon: RibbonSpec,
+      baseAmp: number,
       active: boolean
     ) => {
+      const centerY = height * (0.56 + ribbon.yOffsetRatio);
+      const samples = 96;
+
+      ctx.save();
       ctx.beginPath();
-      const samples = 48;
+      ctx.shadowBlur = active ? ribbon.glowBlur + smoothBeat * 10 : ribbon.glowBlur * 0.5;
+      ctx.shadowColor = ribbon.glowColor;
+      ctx.strokeStyle = ribbon.color;
+      ctx.lineWidth = ribbon.lineWidth + (active ? smoothBeat * 0.65 : 0);
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+
       for (let i = 0; i <= samples; i++) {
         const t = i / samples;
         const x = t * width;
 
-        // Taper smoothly at both edges so the wave starts/ends cleanly inside the pill
-        const envelope = Math.sin(t * Math.PI);
+        // Taper smoothly toward screen edges so ribbons emerge & exit cleanly
+        const edgePinch = 0.16 + 0.84 * Math.pow(Math.sin(t * Math.PI), 0.75);
 
-        // Blend live Web Audio time-domain waveform with smooth harmonic wave
-        let waveSample = 0;
-        if (active) {
+        let audioSample = 0;
+        if (active && !prefersReducedMotion) {
           const idx = Math.min(
             timeData.length - 1,
             Math.floor(t * (timeData.length - 1))
           );
-          waveSample = (timeData[idx] - 128) / 128;
+          audioSample = (timeData[idx] - 128) / 128;
         }
 
-        const sine = Math.sin(t * Math.PI * freq + phase + phaseOffset);
+        const primaryWave = Math.sin(
+          t * Math.PI * 2 * ribbon.freq + phase * ribbon.speedMul + ribbon.phaseOffset
+        );
+        const harmonicWave =
+          0.42 *
+          Math.sin(
+            t * Math.PI * 2 * (ribbon.freq * 1.65) -
+              phase * ribbon.speedMul * 0.7 +
+              ribbon.phaseOffset * 1.3
+          );
+
+        const amp = baseAmp * ribbon.ampScale;
+        const beatBoost = active ? smoothBeat * 34 * ribbon.waveInfluence : 0;
         const y =
           centerY +
-          envelope * (sine * amp + waveSample * (amp * 0.95 + smoothBeat * 7));
+          edgePinch *
+            ((primaryWave + harmonicWave) * amp + audioSample * (amp * 0.85 + beatBoost));
 
         if (i === 0) {
           ctx.moveTo(x, y);
@@ -83,11 +185,9 @@ export function MusicWaveVisualizer() {
           ctx.lineTo(x, y);
         }
       }
-      ctx.strokeStyle = color;
-      ctx.lineWidth = lineWidth;
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
+
       ctx.stroke();
+      ctx.restore();
     };
 
     const render = () => {
@@ -99,6 +199,7 @@ export function MusicWaveVisualizer() {
       const rect = canvas.getBoundingClientRect();
       const width = rect.width;
       const height = rect.height;
+
       if (width > 0 && height > 0) {
         ctx.clearRect(0, 0, width, height);
 
@@ -107,68 +208,22 @@ export function MusicWaveVisualizer() {
           timeData
         );
 
-        const targetEnergy = active ? Math.min(1, bass * 0.65 + mid * 0.55) : 0;
-        smoothEnergy += (targetEnergy - smoothEnergy) * 0.22;
-        smoothBeat += (beat - smoothBeat) * 0.3;
+        const targetEnergy = active ? Math.min(1, bass * 0.7 + mid * 0.5) : 0;
+        smoothEnergy += (targetEnergy - smoothEnergy) * 0.18;
+        smoothBeat += (beat - smoothBeat) * 0.28;
 
         if (!prefersReducedMotion) {
-          phase += active ? 0.055 + smoothBeat * 0.09 : 0.015;
+          phase += active ? 0.024 + smoothBeat * 0.045 : 0.009;
         }
 
-        const centerY = height / 2;
         const baseAmp = prefersReducedMotion
-          ? 2
+          ? 6
           : active
-            ? 3.2 + smoothEnergy * 7.5 + smoothBeat * 6.5
-            : 1.5;
+            ? 14 + smoothEnergy * 34 + smoothBeat * 28
+            : 8;
 
-        // Subtle mirror/ink harmonic
-        drawLayer(
-          width,
-          height,
-          centerY,
-          baseAmp * 0.55,
-          3.2,
-          2.1,
-          "rgba(11, 14, 20, 0.22)",
-          1.35,
-          active && !prefersReducedMotion
-        );
-
-        // Soft blush harmonic
-        drawLayer(
-          width,
-          height,
-          centerY,
-          baseAmp * 0.82,
-          4.4,
-          1.05,
-          "rgba(255, 133, 179, 0.72)",
-          1.75,
-          active && !prefersReducedMotion
-        );
-
-        // Primary beat-reactive pink wave
-        drawLayer(
-          width,
-          height,
-          centerY,
-          baseAmp,
-          3.6,
-          0,
-          "#ff4f97",
-          2.2,
-          active && !prefersReducedMotion
-        );
-
-        if (dotRef.current) {
-          const scale = prefersReducedMotion
-            ? 1
-            : active
-              ? 1 + smoothBeat * 0.55
-              : 0.85;
-          dotRef.current.style.transform = `scale(${scale.toFixed(3)})`;
-          dotRef.current.style.opacity = active ? "1" : "0.45";
+        for (let i = 0; i < RIBBONS.length; i++) {
+          drawRibbon(width, height, RIBBONS[i], baseAmp, active);
         }
       }
 
@@ -192,26 +247,10 @@ export function MusicWaveVisualizer() {
   }, [unlocked, muted, musicPaused]);
 
   return (
-    <AnimatePresence>
-      {unlocked && (
-        <motion.div
-          initial={{ opacity: 0, y: 10, scale: 0.95 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: 10, scale: 0.95 }}
-          transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-          aria-hidden="true"
-          className="fixed bottom-4 left-4 sm:bottom-6 sm:left-7 z-30 pointer-events-none sky-glass inline-flex items-center gap-2.5 rounded-full px-3.5 py-1.5 shadow-sm"
-        >
-          <span
-            ref={dotRef}
-            className="h-2 w-2 rounded-full bg-[#ff4f97] transition-transform duration-75"
-          />
-          <canvas
-            ref={canvasRef}
-            className="h-7 w-[140px] sm:w-[176px] block"
-          />
-        </motion.div>
-      )}
-    </AnimatePresence>
+    <canvas
+      ref={canvasRef}
+      aria-hidden="true"
+      className="fixed inset-x-0 bottom-0 h-[44vh] w-full z-10 pointer-events-none block"
+    />
   );
 }
