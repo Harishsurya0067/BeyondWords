@@ -44,8 +44,9 @@ export function ExperienceClient() {
 
   const happyPulseRef = useRef(0);
 
-  // Unlock Web Audio cleanly on the first valid user interaction (respecting browser autoplay policies)
+  // Attempt to start audio immediately when the website loads, and also unlock on first gesture if browser blocks autoplay
   useEffect(() => {
+    void audioManager.unlock();
     const handleFirstGesture = () => {
       void audioManager.unlock();
       window.removeEventListener("pointerdown", handleFirstGesture);

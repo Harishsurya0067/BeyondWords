@@ -4,9 +4,6 @@ import React, { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Volume2,
-  VolumeX,
-  Play,
-  Pause,
   SlidersHorizontal,
   MousePointerClick,
   Music2,
@@ -17,16 +14,12 @@ import { useAudio } from "@/hooks/useAudio";
 export function AudioControls() {
   const {
     unlocked,
-    muted,
-    musicPaused,
     musicVolume,
     sfxVolume,
     cursorSfxEnabled,
     currentTrackLabel,
     unlock,
     playSfx,
-    toggleMute,
-    toggleMusic,
     setMusicVolume,
     setSfxVolume,
     toggleCursorSfx,
@@ -59,64 +52,27 @@ export function AudioControls() {
         )}
       </AnimatePresence>
 
-      {/* Minimal Floating Top-Right Audio Control Pill & Expandable Panel */}
+      {/* Minimal Floating Top-Right Volume Control Pill & Expandable Panel (no mute/pause) */}
       {unlocked && (
         <div className="fixed top-4 right-4 sm:top-6 sm:right-7 z-40 flex flex-col items-end gap-2">
-          <div className="sky-glass inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[#0b0e14]">
-            <button
-              type="button"
-              onMouseEnter={() => void playSfx("button_hover")}
-              onClick={() => {
-                void playSfx("button_hover");
-                toggleMusic();
-              }}
-              aria-label={musicPaused ? "Play background music" : "Pause background music"}
-              title={musicPaused ? "Play music" : "Pause music"}
-              className="flex h-7 w-7 items-center justify-center rounded-full hover:bg-[#0b0e14]/8 transition cursor-pointer"
-            >
-              {musicPaused ? (
-                <Play className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
-              ) : (
-                <Pause className="w-3.5 h-3.5 fill-current" aria-hidden="true" />
-              )}
-            </button>
-
-            <button
-              type="button"
-              onMouseEnter={() => void playSfx("button_hover")}
-              onClick={() => {
-                toggleMute();
-              }}
-              aria-label={muted ? "Unmute audio" : "Mute audio"}
-              title={muted ? "Unmute" : "Mute"}
-              className="flex h-7 w-7 items-center justify-center rounded-full hover:bg-[#0b0e14]/8 transition cursor-pointer"
-            >
-              {muted ? (
-                <VolumeX className="w-3.5 h-3.5 text-[#b81d60]" aria-hidden="true" />
-              ) : (
-                <Volume2 className="w-3.5 h-3.5" aria-hidden="true" />
-              )}
-            </button>
-
-            <span className="hidden sm:inline-block px-1.5 text-[11px] font-medium text-[#0b0e14]/70 max-w-[140px] truncate">
-              {muted ? "Muted" : musicPaused ? "Paused" : currentTrackLabel}
+          <button
+            type="button"
+            onMouseEnter={() => void playSfx("button_hover")}
+            onClick={() => {
+              void playSfx("button_hover");
+              setExpanded((v) => !v);
+            }}
+            aria-expanded={expanded}
+            aria-label="Volume settings"
+            title="Volume settings"
+            className="sky-glass inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[#0b0e14] hover:scale-[1.02] transition cursor-pointer"
+          >
+            <Volume2 className="w-3.5 h-3.5 text-[#ff4f97]" aria-hidden="true" />
+            <span className="hidden sm:inline-block text-[11px] font-medium text-[#0b0e14]/75 max-w-[150px] truncate">
+              {currentTrackLabel}
             </span>
-
-            <button
-              type="button"
-              onMouseEnter={() => void playSfx("button_hover")}
-              onClick={() => {
-                void playSfx("button_hover");
-                setExpanded((v) => !v);
-              }}
-              aria-expanded={expanded}
-              aria-label="Audio settings"
-              title="Audio settings"
-              className="flex h-7 w-7 items-center justify-center rounded-full hover:bg-[#0b0e14]/8 transition cursor-pointer"
-            >
-              <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
-            </button>
-          </div>
+            <SlidersHorizontal className="w-3.5 h-3.5 text-[#0b0e14]/70" aria-hidden="true" />
+          </button>
 
           <AnimatePresence>
             {expanded && (
@@ -133,11 +89,11 @@ export function AudioControls() {
                     <span>Sound & Music</span>
                   </div>
                   <span className="text-[10px] font-medium text-[#0b0e14]/55">
-                    {muted ? "Muted" : musicPaused ? "Paused" : "Playing"}
+                    Playing
                   </span>
                 </div>
 
-                {/* Music Volume */}
+                {/* Music Volume (40% minimum) */}
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-[11px] font-medium text-[#0b0e14]/75">
                     <label htmlFor="music-vol">Music Volume</label>
@@ -146,10 +102,10 @@ export function AudioControls() {
                   <input
                     id="music-vol"
                     type="range"
-                    min={0}
+                    min={0.4}
                     max={1}
                     step={0.02}
-                    value={musicVolume}
+                    value={Math.max(0.4, musicVolume)}
                     onChange={(e) => setMusicVolume(Number(e.target.value))}
                     className="w-full accent-[#ff4f97] cursor-pointer"
                   />

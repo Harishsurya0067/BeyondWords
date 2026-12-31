@@ -12,8 +12,8 @@ import {
 
 const STORAGE_KEY = "apology_audio_prefs_v1";
 const CROSSFADE_SECONDS = 1.65;
-// Smooth 45% (40%+) volume decrease on the final stage so the closing song feels gentle and emotional
-const FINALE_STAGE_GAIN = 0.55;
+const MIN_MUSIC_VOLUME = 0.4;
+const FINALE_STAGE_GAIN = 1.0;
 
 export interface AudioSnapshot extends AudioPreferences {
   unlocked: boolean;
@@ -64,11 +64,11 @@ class AudioManagerImpl {
       if (raw) {
         const parsed = JSON.parse(raw) as Partial<AudioPreferences>;
         this.prefs = {
-          muted: Boolean(parsed.muted),
-          musicPaused: Boolean(parsed.musicPaused),
+          muted: false,
+          musicPaused: false,
           musicVolume:
             typeof parsed.musicVolume === "number"
-              ? Math.min(1, Math.max(0, parsed.musicVolume))
+              ? Math.min(1, Math.max(MIN_MUSIC_VOLUME, parsed.musicVolume))
               : DEFAULT_AUDIO_PREFS.musicVolume,
           sfxVolume:
             typeof parsed.sfxVolume === "number"
@@ -487,7 +487,7 @@ class AudioManagerImpl {
 
   public setMusicVolume(v: number): void {
     this.ensurePrefsLoaded();
-    this.prefs.musicVolume = Math.min(1, Math.max(0, v));
+    this.prefs.musicVolume = Math.min(1, Math.max(MIN_MUSIC_VOLUME, v));
     this.applyBusGains();
     this.savePrefs();
     this.emit();
