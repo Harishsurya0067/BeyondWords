@@ -11,7 +11,7 @@ import type {
   QuestionDTO,
   VisitorSessionPayload,
 } from "@/lib/types";
-import type { ExperienceStage } from "./three/ExperienceCanvas";
+import type { ExperienceStage, PandaReaction } from "./three/ExperienceCanvas";
 import { FinaleOverlay, QuestionOverlay } from "./ui/QuestionOverlay";
 import { AudioControls } from "./audio/AudioControls";
 import { MusicWaveVisualizer } from "./audio/MusicWaveVisualizer";
@@ -43,6 +43,7 @@ export function ExperienceClient() {
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [pandaReaction, setPandaReaction] = useState<PandaReaction>("hopeful");
   const [viewedQuestionIds, setViewedQuestionIds] = useState<Set<string>>(() => new Set());
 
   const happyPulseRef = useRef(0);
@@ -260,6 +261,7 @@ export function ExperienceClient() {
         <ExperienceCanvas
           stage={stage}
           currentQuestionIndex={currentQuestionIndex}
+          pandaReaction={pandaReaction}
           isRestoredPartial={isRestoredPartial}
           happyPulseRef={happyPulseRef}
           skipSignal={skipSignal}
@@ -336,6 +338,7 @@ export function ExperienceClient() {
               totalQuestions={questions.length}
               submitting={submitting}
               errorMessage={submitError}
+              onReactionChange={setPandaReaction}
               onSubmitYesNo={(choice, comment) =>
                 handleSubmitAnswer({ yesNoAnswer: choice, textAnswer: comment })
               }

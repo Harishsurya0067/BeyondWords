@@ -6,6 +6,7 @@ import { Send, Loader2, RotateCcw, Sparkles, ArrowRight, ChevronLeft, ChevronRig
 import type { ClosingConfigDTO, PhotoDTO, QuestionDTO } from "@/lib/types";
 import { HappyFaceIcon, HappyReactionCat, SadReactionCat } from "./FaceBadges";
 import { EscapingNoButton } from "./EscapingNoButton";
+import type { PandaReaction } from "../three/ExperienceCanvas";
 import { audioManager } from "@/lib/audio/AudioManager";
 
 interface QuestionOverlayProps {
@@ -14,6 +15,7 @@ interface QuestionOverlayProps {
   totalQuestions: number;
   submitting: boolean;
   errorMessage: string | null;
+  onReactionChange?: (reaction: PandaReaction) => void;
   onSubmitYesNo: (choice: "YES", comment?: string) => void;
   onSubmitOpenEnded: (text: string) => void;
   onViewOnlyNext: () => void;
@@ -25,6 +27,7 @@ export function QuestionOverlay({
   totalQuestions,
   submitting,
   errorMessage,
+  onReactionChange,
   onSubmitYesNo,
   onSubmitOpenEnded,
   onViewOnlyNext,
@@ -54,6 +57,21 @@ export function QuestionOverlay({
     }, 320);
     return () => window.clearTimeout(timer);
   }, [question.id, question.type, currentIndex]);
+
+  useEffect(() => {
+    if (!onReactionChange) return;
+    if (yesHovered || submitting) {
+      onReactionChange("happy");
+    } else if (noDodging) {
+      onReactionChange("sad");
+    } else if (question.type === "OPEN_ENDED") {
+      onReactionChange("listening");
+    } else if (question.type === "VIEW_ONLY") {
+      onReactionChange("warm");
+    } else {
+      onReactionChange("hopeful");
+    }
+  }, [question.id, question.type, yesHovered, noDodging, submitting, onReactionChange]);
 
   const handleOpenEndedSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -340,7 +358,7 @@ export function FinaleOverlay({ closing, photos = [], onReplay }: FinaleOverlayP
     <motion.div
       initial={{ opacity: 0, y: 28, scale: 0.96 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ delay: 8.5, duration: 1.0, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ delay: 5.2, duration: 1.0, ease: [0.22, 1, 0.36, 1] }}
       className="fixed inset-x-0 bottom-[3vh] sm:bottom-[5vh] z-20 flex flex-col items-center px-4 sm:px-6 pointer-events-none"
     >
       <div className="sky-glass pointer-events-auto max-w-[680px] w-full rounded-[24px] sm:rounded-[30px] px-5 py-5 sm:px-9 sm:py-6 text-center overflow-visible">
