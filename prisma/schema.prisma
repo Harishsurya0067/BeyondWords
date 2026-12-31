@@ -1,0 +1,101 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum QuestionType {
+  YES_NO
+  OPEN_ENDED
+}
+
+enum YesNoChoice {
+  YES
+  NO
+}
+
+model Session {
+  id                String    @id @default(uuid())
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  completedAt       DateTime?
+  isCompleted       Boolean   @default(false)
+  lastQuestionIndex Int       @default(0)
+  userAgent         String?   @db.Text
+  answers           Answer[]
+
+  @@index([isCompleted, createdAt])
+  @@index([createdAt])
+}
+
+model Question {
+  id        String       @id @default(cuid())
+  order     Int          @unique
+  slug      String       @unique
+  text      String       @db.Text
+  type      QuestionType
+  isActive  Boolean      @default(true)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+  answers   Answer[]
+
+  @@index([isActive, order])
+}
+
+model Answer {
+  id           String       @id @default(cuid())
+  sessionId    String
+  questionId   String
+  questionText String       @db.Text
+  questionType QuestionType
+  yesNoAnswer  YesNoChoice?
+  textAnswer   String?      @db.Text
+  submittedAt  DateTime     @default(now())
+
+  session  Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Restrict)
+
+  @@unique([sessionId, questionId])
+  @@index([sessionId, submittedAt])
+  @@index([questionId])
+  @@index([questionType])
+}
+
+model AppConfig {
+  key       String   @id
+  value     String   @db.Text
+  updatedAt DateTime @updatedAt
+}
+
+model AdminUser {
+  id           String         @id @default(cuid())
+  email        String         @unique
+  name         String
+  passwordHash String
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  sessions     AdminSession[]
+}
+
+model AdminSession {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  adminId   String
+  expiresAt DateTime
+  createdAt DateTime  @default(now())
+  admin     AdminUser @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([adminId])
+  @@index([expiresAt])
+}
+
+model CustomSong {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  mimeType  String
+  data      Bytes
+  createdAt DateTime @default(now())
+}

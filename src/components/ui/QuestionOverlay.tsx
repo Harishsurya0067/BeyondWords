@@ -1,0 +1,255 @@
+"use client";
+
+import React, { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { Send, Loader2, RotateCcw, Sparkles } from "lucide-react";
+import type { ClosingConfigDTO, QuestionDTO } from "@/lib/types";
+import { HappyFaceIcon } from "./FaceBadges";
+import { EscapingNoButton } from "./EscapingNoButton";
+import { audioManager } from "@/lib/audio/AudioManager";
+
+interface QuestionOverlayProps {
+  question: QuestionDTO;
+  currentIndex: number;
+  totalQuestions: number;
+  submitting: boolean;
+  errorMessage: string | null;
+  onSubmitYesNo: (choice: "YES") => void;
+  onSubmitOpenEnded: (text: string) => void;
+}
+
+export function QuestionOverlay({
+  question,
+  currentIndex,
+  totalQuestions,
+  submitting,
+  errorMessage,
+  onSubmitYesNo,
+  onSubmitOpenEnded,
+}: QuestionOverlayProps) {
+  const [draft, setDraft] = useState("");
+  const [localError, setLocalError] = useState<string | null>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const yesBtnRef = useRef<HTMLButtonElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    setDraft("");
+    setLocalError(null);
+    if (currentIndex > 0) {
+      void audioManager.playSfx("question_transition");
+    }
+    // Accessibility: move focus gently to new question heading or textarea
+    const timer = window.setTimeout(() => {
+      if (question.type === "OPEN_ENDED") {
+        textareaRef.current?.focus();
+      } else {
+        headingRef.current?.focus();
+      }
+    }, 320);
+    return () => window.clearTimeout(timer);
+  }, [question.id, question.type, currentIndex]);
+
+  const handleOpenEndedSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (submitting) return;
+    if (draft.trim().length === 0) {
+      setLocalError("Please write whatever is in your heart before sending.");
+      textareaRef.current?.focus();
+      return;
+    }
+    setLocalError(null);
+    onSubmitOpenEnded(draft);
+  };
+
+  const handleTextareaKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    // IME-safe Ctrl/Cmd+Enter submit while preserving plain Enter for paragraph line breaks
+    if (e.nativeEvent.isComposing) return;
+    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+      e.preventDefault();
+      if (draft.trim().length > 0 && !submitting) {
+        setLocalError(null);
+        onSubmitOpenEnded(draft);
+      }
+    }
+  };
+
+  const activeError = localError || errorMessage;
+
+  return (
+    <div className="fixed inset-x-0 bottom-[7vh] z-20 flex flex-col items-center justify-end px-6 pointer-events-none">
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={question.id}
+          ref={cardRef}
+          initial={{ opacity: 0, y: 26, scale: 0.96, filter: "blur(6px)" }}
+          animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
+          exit={{ opacity: 0, y: -18, scale: 0.97, filter: "blur(5px)" }}
+          transition={{ duration: 0.52, ease: [0.22, 1, 0.36, 1] }}
+          className="sky-glass pointer-events-auto w-full max-w-[660px] rounded-[28px] px-8 py-7 text-center"
+        >
+          {/* Minimal step whisper */}
+          <div className="mb-3 flex items-center justify-center gap-2">
+            <span className="h-1 w-1 rounded-full bg-[#ff4f97]" aria-hidden="true" />
+            <span className="font-display text-[11px] font-medium tracking-[0.2em] uppercase text-[#0b0e14]/55">
+              {currentIndex + 1} / {totalQuestions}
+            </span>
+          </div>
+
+          <h2
+            ref={headingRef}
+            tabIndex={-1}
+            className="font-display text-[1.28rem] sm:text-[1.46rem] font-semibold leading-[1.42] tracking-[-0.015em] text-[#0b0e14] outline-none"
+          >
+            {question.text}
+          </h2>
+
+          {question.type === "YES_NO" ? (
+            <div className="mt-6 flex flex-col items-center gap-3">
+              <div className="flex items-center justify-center gap-4">
+                <button
+                  ref={yesBtnRef}
+                  type="button"
+                  disabled={submitting}
+                  onMouseEnter={() => void audioManager.playSfx("button_hover")}
+                  onClick={() => {
+                    void audioManager.playSfx("button_yes");
+                    onSubmitYesNo("YES");
+                  }}
+                  className="yes-capsule inline-flex items-center justify-center gap-1.5 rounded-full px-5 py-2 text-sm font-semibold tracking-wide cursor-pointer disabled:opacity-65 disabled:cursor-wait"
+                >
+                  {submitting ? (
+                    <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <HappyFaceIcon className="w-4 h-4 shrink-0" />
+                  )}
+                  <span>{submitting ? "Saving..." : "YES"}</span>
+                </button>
+
+                <EscapingNoButton
+                  protectedRefs={[cardRef, yesBtnRef]}
+                  resetKey={question.id}
+                />
+              </div>
+
+              {activeError && (
+                <p role="alert" className="text-xs font-medium text-[#b81d60] mt-1">
+                  {activeError}
+                </p>
+              )}
+            </div>
+          ) : (
+            <form onSubmit={handleOpenEndedSubmit} className="mt-5 text-left">
+              <label
+                htmlFor={`open-${question.id}`}
+                className="sr-only"
+              >
+                {question.text}
+              </label>
+              <textarea
+                id={`open-${question.id}`}
+                ref={textareaRef}
+                name="textAnswer"
+                rows={4}
+                maxLength={10000}
+                value={draft}
+                onFocus={() => void audioManager.playSfx("textarea_focus")}
+                onChange={(e) => {
+                  setDraft(e.target.value);
+                  if (localError) setLocalError(null);
+                }}
+                onKeyDown={handleTextareaKeyDown}
+                placeholder="Write whatever is in your heart..."
+                aria-invalid={Boolean(activeError)}
+                aria-describedby={activeError ? `err-${question.id}` : `hint-${question.id}`}
+                className="w-full min-h-[120px] max-h-[260px] resize-y rounded-2xl bg-white/80 px-4 py-3.5 text-[0.98rem] leading-[1.6] text-[#0b0e14] placeholder:text-[#0b0e14]/40 border border-[#0b0e14]/12 shadow-inner focus:outline-none focus:ring-2 focus:ring-[#ff4f97]/65 focus:border-[#ff4f97] transition"
+              />
+
+              <div className="mt-3 flex items-center justify-between gap-4">
+                <span
+                  id={`hint-${question.id}`}
+                  className="text-[11px] text-[#0b0e14]/48"
+                >
+                  {draft.length > 0 ? `${draft.length.toLocaleString()} characters · Ctrl+Enter to send` : "Take your time. Line breaks are preserved."}
+                </span>
+
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  onMouseEnter={() => void audioManager.playSfx("button_hover")}
+                  className="yes-capsule inline-flex items-center justify-center gap-2 rounded-full px-5 py-2 text-sm font-semibold cursor-pointer disabled:opacity-65 disabled:cursor-wait shrink-0"
+                >
+                  {submitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                      <span>Saving...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>{currentIndex === totalQuestions - 1 ? "Send My Heart" : "Submit"}</span>
+                      <Send className="w-3.5 h-3.5" aria-hidden="true" />
+                    </>
+                  )}
+                </button>
+              </div>
+
+              {activeError && (
+                <p
+                  id={`err-${question.id}`}
+                  role="alert"
+                  className="mt-2 text-xs font-medium text-[#b81d60]"
+                >
+                  {activeError}
+                </p>
+              )}
+            </form>
+          )}
+        </motion.div>
+      </AnimatePresence>
+    </div>
+  );
+}
+
+interface FinaleOverlayProps {
+  closing: ClosingConfigDTO;
+  onReplay: () => void;
+}
+
+export function FinaleOverlay({ closing, onReplay }: FinaleOverlayProps) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 28, scale: 0.96 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ delay: 0.9, duration: 1.0, ease: [0.22, 1, 0.36, 1] }}
+      className="fixed inset-x-0 bottom-[6vh] z-20 flex flex-col items-center px-6 pointer-events-none"
+    >
+      <div className="sky-glass pointer-events-auto max-w-[650px] w-full rounded-[30px] px-9 py-7 text-center">
+        <div className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-[#ff4f97]/12 px-3 py-1 text-[11px] font-semibold tracking-[0.16em] uppercase text-[#b81d60]">
+          <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>New Year Wish</span>
+        </div>
+        <h2 className="font-display text-2xl sm:text-3xl font-bold tracking-[-0.02em] text-[#0b0e14]">
+          {closing.title}
+        </h2>
+        <p className="mt-3.5 text-[1rem] leading-[1.7] text-[#0b0e14]/82 whitespace-pre-wrap">
+          {closing.message}
+        </p>
+        <p className="font-serif-accent italic mt-4 text-[1.08rem] text-[#b81d60]">
+          — {closing.signature}
+        </p>
+
+        <div className="mt-5 flex items-center justify-center">
+          <button
+            type="button"
+            onClick={onReplay}
+            className="inline-flex items-center gap-1.5 rounded-full border border-[#0b0e14]/15 bg-white/60 px-4 py-1.5 text-xs font-medium text-[#0b0e14]/75 hover:bg-white/90 hover:text-[#0b0e14] transition cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Replay Animation</span>
+          </button>
+        </div>
+      </div>
+    </motion.div>
+  );
+}
