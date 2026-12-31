@@ -16,7 +16,7 @@ const MIME_MAP: Record<string, string> = {
   ".flac": "audio/flac",
   ".webm": "audio/webm",
 };
-const MAX_FILE_BYTES = 4 * 1024 * 1024; // 4 MB (Vercel Serverless safe body limit)
+const MAX_FILE_BYTES = 25 * 1024 * 1024; // 25 MB
 const MUSIC_MAP_KEY = "music_stage_map";
 
 const stageMapSchema = z.record(
@@ -122,7 +122,7 @@ export async function POST(req: NextRequest) {
 
     if (file.size === 0 || file.size > MAX_FILE_BYTES) {
       return NextResponse.json(
-        { error: "File must be between 1 byte and 4 MB for cloud deployment." },
+        { error: "File must be between 1 byte and 25 MB." },
         { status: 400 }
       );
     }

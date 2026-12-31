@@ -989,7 +989,7 @@ export function AdminDashboardClient({ admin }: AdminDashboardClientProps) {
                     <span>Your Song Library</span>
                   </h2>
                   <p className="text-xs text-[#0b0e14]/55 mt-0.5">
-                    Upload your own songs (MP3, WAV, M4A, OGG — up to 4 MB) and preview them.
+                    Upload your own songs (MP3, WAV, M4A, OGG — up to 25 MB) and preview them.
                   </p>
                 </div>
 
