@@ -10,6 +10,7 @@ import { RedPanda } from "./RedPanda";
 import { AmbientSparkles } from "./AmbientSparkles";
 import { SakuraGarden } from "./SakuraGarden";
 import { audioManager } from "@/lib/audio/AudioManager";
+import { ANIMATION_CONFIG } from "./animationConfig";
 
 export type ExperienceStage =
   | "intro"
@@ -28,17 +29,22 @@ interface ExperienceCanvasProps {
 
 function CameraRig({ choreography }: { choreography: React.MutableRefObject<ChoreographyState> }) {
   const { camera } = useThree();
+  const camCfg = ANIMATION_CONFIG.camera;
   useFrame((state) => {
     const t = state.clock.elapsedTime;
     const c = choreography.current;
     // Gentle cinematic camera breathing & subtle push-in as panda appears
-    const targetZ = THREE.MathUtils.lerp(7.6, 5.2, Math.max(c.pandaReveal, c.sorryForm * 0.65));
-    const finalZ = THREE.MathUtils.lerp(targetZ, 4.9, c.finaleProgress);
+    const targetZ = THREE.MathUtils.lerp(
+      camCfg.introDistance,
+      camCfg.pandaDistance,
+      Math.max(c.pandaReveal, c.sorryForm * 0.65)
+    );
+    const finalZ = THREE.MathUtils.lerp(targetZ, camCfg.finaleDistance, c.finaleProgress);
     const targetY = THREE.MathUtils.lerp(0.18, 0.28, c.pandaReveal);
 
-    camera.position.z = THREE.MathUtils.lerp(camera.position.z, finalZ + Math.sin(t * 0.35) * 0.08, 0.04);
-    camera.position.y = THREE.MathUtils.lerp(camera.position.y, targetY + Math.cos(t * 0.28) * 0.05, 0.04);
-    camera.position.x = THREE.MathUtils.lerp(camera.position.x, Math.sin(t * 0.22) * 0.14, 0.04);
+    camera.position.z = THREE.MathUtils.lerp(camera.position.z, finalZ + Math.sin(t * 0.35) * camCfg.breatheAmpZ, camCfg.lerpSpeed);
+    camera.position.y = THREE.MathUtils.lerp(camera.position.y, targetY + Math.cos(t * 0.28) * camCfg.breatheAmpY, camCfg.lerpSpeed);
+    camera.position.x = THREE.MathUtils.lerp(camera.position.x, Math.sin(t * 0.22) * camCfg.breatheAmpX, camCfg.lerpSpeed);
     camera.lookAt(0, c.pandaOffsetY * 0.45 + 0.12, 0);
   });
   return null;
@@ -147,10 +153,12 @@ function SceneController({
       return;
     }
 
+    const tlCfg = ANIMATION_CONFIG.timeline;
+
     // STAGE 1: HAPPY NEW YEAR PARTICLE INTRODUCTION (Preserved untouched!)
     tl.to(c, {
       hnyAppear: 1,
-      duration: 1.5,
+      duration: tlCfg.hnyAppearDuration,
       ease: "power2.out",
       onStart: () => {
         onPhaseLabel?.("");
@@ -162,7 +170,7 @@ function SceneController({
         c,
         {
           hnyForm: 1,
-          duration: 3.1,
+          duration: tlCfg.hnyFormDuration,
           ease: "power3.inOut",
           onStart: () => {
             void audioManager.setMusicStage("new_year_formation");
@@ -172,15 +180,15 @@ function SceneController({
             void audioManager.playSfx("new_year_chime");
           },
         },
-        "+=0.35"
+        `+=${tlCfg.hnyFormDelay}`
       )
       // Hold completed HAPPY NEW YEAR composition briefly
-      .to({}, { duration: 2.0 })
+      .to({}, { duration: tlCfg.hnyHoldDuration })
 
       // STAGE 2: TRANSITION FROM NEW YEAR TO SAKURA GARDEN & SORRY
       .to(c, {
         hnyDissolve: 1,
-        duration: 2.0,
+        duration: tlCfg.hnyDissolveDuration,
         ease: "power2.inOut",
         onStart: () => {
           void audioManager.setMusicStage("sorry_animation");
@@ -190,8 +198,8 @@ function SceneController({
       .to(
         c,
         {
-          sakuraProgress: 0.52, // #90D5FF -> warm golden-pink sunset + Sakura garden rising
-          duration: 2.8,
+          sakuraProgress: tlCfg.sunsetTargetProgress, // #90D5FF -> warm golden-pink sunset + Sakura garden rising
+          duration: tlCfg.sunsetTransitionDuration,
           ease: "power2.inOut",
         },
         "<+=0.3"
@@ -202,7 +210,7 @@ function SceneController({
         c,
         {
           sorryAppear: 1,
-          duration: 1.8,
+          duration: tlCfg.sorryAppearDuration,
           ease: "power2.out",
           onStart: () => {
             void audioManager.playSfx("floating_words");
@@ -213,24 +221,24 @@ function SceneController({
       // Form giant readable "SORRY" typography in the Sakura garden
       .to(c, {
         sorryTextForm: 1,
-        duration: 2.4,
+        duration: tlCfg.sorryTextFormDuration,
         ease: "power3.inOut",
         onStart: () => {
           void audioManager.playSfx("word_formation");
         },
       })
-      .to({}, { duration: 1.25 })
+      .to({}, { duration: tlCfg.sorryTextHoldDuration })
       // Disperse "SORRY" typography while sunset deepens into lavender twilight
       .to(c, {
         sorryTextDisperse: 1,
-        duration: 1.75,
+        duration: tlCfg.sorryTextDisperseDuration,
         ease: "power2.inOut",
       })
       .to(
         c,
         {
           sakuraProgress: 1.0, // Warm sunset -> dreamy lavender twilight
-          duration: 3.4,
+          duration: tlCfg.twilightTransitionDuration,
           ease: "power2.inOut",
         },
         "<"
@@ -240,16 +248,16 @@ function SceneController({
         c,
         {
           sorryForm: 1,
-          duration: 2.8,
+          duration: tlCfg.sorryPandaFormDuration,
           ease: "power3.inOut",
         },
         "<+=0.55"
       )
-      .to({}, { duration: 1.0 })
+      .to({}, { duration: tlCfg.sorryPandaHoldDuration })
       // Physical word-to-fur morph: words shift to auburn/cream/espresso as red panda emerges
       .to(c, {
         sorryTint: 1,
-        duration: 1.35,
+        duration: tlCfg.sorryTintDuration,
         ease: "power2.inOut",
         onStart: () => {
           void audioManager.setMusicStage("panda_transformation");
@@ -260,7 +268,7 @@ function SceneController({
         c,
         {
           pandaReveal: 1,
-          duration: 2.35,
+          duration: tlCfg.pandaRevealDuration,
           ease: "power2.inOut",
           onComplete: () => {
             void audioManager.setMusicStage("panda_appearance");
@@ -273,13 +281,13 @@ function SceneController({
         c,
         {
           sorryAbsorb: 1,
-          duration: 2.1,
+          duration: tlCfg.sorryAbsorbDuration,
           ease: "power2.inOut",
         },
         "<+=0.15"
       )
       // Hold sad apologetic 3D red panda in Sakura garden holding "SORRY" placard
-      .to({}, { duration: 1.9 });
+      .to({}, { duration: tlCfg.pandaFinalHoldDuration });
 
     timelineRef.current = tl;
   };
@@ -367,7 +375,7 @@ function SceneController({
         pandaScale: 0.82,
         pandaMood: 0.08,
         finaleProgress: 0,
-        duration: 1.15,
+        duration: ANIMATION_CONFIG.timeline.questionsFramingDuration,
         ease: "power3.inOut",
       });
     } else if (stage === "final_surprise") {
@@ -375,13 +383,16 @@ function SceneController({
       void audioManager.playSfx("final_effect");
       gsap.to(c, {
         hnyDissolve: 1,
+        sakuraProgress: 1,
+        sorryTextForm: 1,
+        sorryTextDisperse: 1,
         sorryAbsorb: 1,
         pandaReveal: 1,
         pandaOffsetY: 0.44,
         pandaScale: 0.98,
         pandaMood: 1,
         finaleProgress: 1,
-        duration: 1.8,
+        duration: ANIMATION_CONFIG.timeline.finaleFramingDuration,
         ease: "power3.inOut",
       });
     }

@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import type { ChoreographyState } from "./WordCloudEngine";
+import { ANIMATION_CONFIG } from "./animationConfig";
 
 interface SakuraGardenProps {
   choreography: React.MutableRefObject<ChoreographyState>;
@@ -20,12 +21,12 @@ function mulberry32(seed: number) {
   };
 }
 
-const BLOSSOM_COUNT = 2200;
-const PETAL_COUNT = 48; // Only a few tiny Sakura petals falling gently
+const BLOSSOM_COUNT = ANIMATION_CONFIG.sakura.blossomCount;
+const PETAL_COUNT = ANIMATION_CONFIG.sakura.petalCount;
 
-const SKY_HNY = new THREE.Color("#90D5FF");
-const SKY_SUNSET = new THREE.Color("#F6B5A8");
-const SKY_TWILIGHT = new THREE.Color("#BDB0E6");
+const SKY_HNY = new THREE.Color(ANIMATION_CONFIG.sakura.skyHnyHex);
+const SKY_SUNSET = new THREE.Color(ANIMATION_CONFIG.sakura.skySunsetHex);
+const SKY_TWILIGHT = new THREE.Color(ANIMATION_CONFIG.sakura.skyTwilightHex);
 
 export function SakuraGarden({ choreography }: SakuraGardenProps) {
   const groupRef = useRef<THREE.Group>(null);
@@ -153,8 +154,8 @@ export function SakuraGarden({ choreography }: SakuraGardenProps) {
       x: (rand() - 0.5) * 9.5,
       y: rand() * 5.2 - 0.4,
       z: (rand() - 0.5) * 8.0 - 0.5,
-      speedY: 0.22 + rand() * 0.24,
-      swayAmp: 0.35 + rand() * 0.45,
+      speedY: ANIMATION_CONFIG.sakura.petalBaseSpeedY + rand() * ANIMATION_CONFIG.sakura.petalSpeedRangeY,
+      swayAmp: ANIMATION_CONFIG.sakura.petalSwayAmp + rand() * 0.45,
       swayFreq: 0.6 + rand() * 0.8,
       phase: rand() * Math.PI * 2,
       rotSpeed: 0.6 + rand() * 1.2,
@@ -248,7 +249,7 @@ export function SakuraGarden({ choreography }: SakuraGardenProps) {
           t * p.rotSpeed * 0.8,
           Math.sin(t + p.phase) * 0.7
         );
-        dummy.scale.setScalar(0.85);
+        dummy.scale.setScalar(ANIMATION_CONFIG.sakura.petalScale);
         dummy.updateMatrix();
         pMesh.setMatrixAt(i, dummy.matrix);
       });

@@ -12,6 +12,7 @@ import {
 } from "./textures";
 import type { ChoreographyState } from "./WordCloudEngine";
 import { audioManager } from "@/lib/audio/AudioManager";
+import { ANIMATION_CONFIG } from "./animationConfig";
 
 interface RedPandaProps {
   choreography: React.MutableRefObject<ChoreographyState>;
@@ -180,24 +181,25 @@ export function RedPanda({ choreography, happyPulseRef, isFinale }: RedPandaProp
     const joy = Math.max(c.pandaMood, happyPulseRef.current);
 
     // Smooth cursor gaze tracking
-    lookSmooth.current.x = THREE.MathUtils.lerp(lookSmooth.current.x, pointer.x, dt * 2.8);
-    lookSmooth.current.y = THREE.MathUtils.lerp(lookSmooth.current.y, pointer.y, dt * 2.8);
+    const pCfg = ANIMATION_CONFIG.panda;
+    lookSmooth.current.x = THREE.MathUtils.lerp(lookSmooth.current.x, pointer.x, dt * pCfg.gazeFollowSpeed);
+    lookSmooth.current.y = THREE.MathUtils.lerp(lookSmooth.current.y, pointer.y, dt * pCfg.gazeFollowSpeed);
 
     // Natural breathing motion
-    const breathe = Math.sin(t * 1.75) * 0.5 + 0.5;
+    const breathe = Math.sin(t * pCfg.breathingSpeed) * 0.5 + 0.5;
     if (bodyGroupRef.current) {
       bodyGroupRef.current.scale.set(
-        1 + breathe * 0.022,
-        1 + breathe * 0.026,
-        1 + breathe * 0.028
+        1 + breathe * (pCfg.breathingIntensity * 0.9),
+        1 + breathe * pCfg.breathingIntensity,
+        1 + breathe * (pCfg.breathingIntensity * 1.15)
       );
       bodyGroupRef.current.position.y = -0.18 + breathe * 0.022 + happyPulseRef.current * 0.08;
     }
 
     // Head acting: sad apologetic tilt when mood=0, bright tender lift when joyful
     if (headGroupRef.current) {
-      const sadTiltZ = THREE.MathUtils.lerp(-0.14, 0.06, joy);
-      const sadPitchX = THREE.MathUtils.lerp(0.11, -0.02, joy);
+      const sadTiltZ = THREE.MathUtils.lerp(pCfg.sadHeadTiltZ, pCfg.happyHeadTiltZ, joy);
+      const sadPitchX = THREE.MathUtils.lerp(pCfg.sadHeadPitchX, pCfg.happyHeadPitchX, joy);
       const idleSway = Math.sin(t * 0.85) * 0.035;
       const nodHappy = Math.sin(t * 12) * 0.06 * happyPulseRef.current;
 
@@ -227,7 +229,7 @@ export function RedPanda({ choreography, happyPulseRef, isFinale }: RedPandaProp
       }
     }
     if (bs.closing) {
-      const blinkDuration = 0.19;
+      const blinkDuration = pCfg.blinkDuration;
       const p = bs.timer / blinkDuration;
       if (p < 0.5) {
         bs.value = p * 2;
@@ -239,10 +241,10 @@ export function RedPanda({ choreography, happyPulseRef, isFinale }: RedPandaProp
         bs.timer = 0;
         if (bs.doubleBlink) {
           bs.doubleBlink = false;
-          bs.nextBlink = 2.8 + Math.random() * 2.8;
+          bs.nextBlink = pCfg.blinkMinInterval + Math.random() * pCfg.blinkIntervalRange;
         } else {
-          bs.doubleBlink = Math.random() < 0.25;
-          bs.nextBlink = bs.doubleBlink ? 0.18 : 2.6 + Math.random() * 2.6;
+          bs.doubleBlink = Math.random() < pCfg.doubleBlinkChance;
+          bs.nextBlink = bs.doubleBlink ? 0.18 : pCfg.blinkMinInterval + Math.random() * pCfg.blinkIntervalRange;
         }
       }
     }
@@ -288,8 +290,8 @@ export function RedPanda({ choreography, happyPulseRef, isFinale }: RedPandaProp
 
     // Ringed bushy tail apologetic sway
     if (tailGroupRef.current) {
-      const swaySpeed = THREE.MathUtils.lerp(1.1, 2.2, joy);
-      const swayAmp = THREE.MathUtils.lerp(0.08, 0.18, joy);
+      const swaySpeed = THREE.MathUtils.lerp(pCfg.sadTailSwaySpeed, pCfg.happyTailSwaySpeed, joy);
+      const swayAmp = THREE.MathUtils.lerp(pCfg.sadTailSwayAmp, pCfg.happyTailSwayAmp, joy);
       tailGroupRef.current.rotation.y = Math.sin(t * swaySpeed) * swayAmp;
       tailGroupRef.current.rotation.z = Math.cos(t * swaySpeed * 0.7) * swayAmp * 0.55;
     }

@@ -9,6 +9,7 @@ import {
   samplePandaSurfaceTargets,
   sampleSorryTextTargets,
 } from "./samplers";
+import { ANIMATION_CONFIG } from "./animationConfig";
 
 export interface ChoreographyState {
   hnyAppear: number;          // 0..1 words fade/spawn scattered across sky
@@ -32,8 +33,8 @@ interface WordCloudEngineProps {
   choreography: React.MutableRefObject<ChoreographyState>;
 }
 
-const HNY_COUNT = 2600;
-const SORRY_COUNT = 3400;
+const HNY_COUNT = ANIMATION_CONFIG.words.hnyCount;
+const SORRY_COUNT = ANIMATION_CONFIG.words.sorryCount;
 
 function mulberry32(seed: number) {
   let a = seed >>> 0;
@@ -308,7 +309,7 @@ export function WordCloudEngine({ choreography }: WordCloudEngineProps) {
       hnyDissolve[i * 3 + 1] = elev;
       hnyDissolve[i * 3 + 2] = Math.sin(ang) * 0.75;
 
-      hnyScale[i] = 0.62 + hnyRand() * 0.92;
+      hnyScale[i] = ANIMATION_CONFIG.words.hnyMinScale + hnyRand() * ANIMATION_CONFIG.words.hnyScaleRange;
       hnyPhase[i] = hnyRand() * Math.PI * 2;
       hnySpeed[i] = 0.55 + hnyRand() * 1.15;
       hnyDelay[i] = hnyRand();
@@ -348,7 +349,7 @@ export function WordCloudEngine({ choreography }: WordCloudEngineProps) {
       sStart[i * 3 + 1] = Math.sin(phi) * radius * 0.75;
       sStart[i * 3 + 2] = Math.sin(theta) * Math.cos(phi) * radius * 0.7;
 
-      sScale[i] = 0.58 + sRand() * 0.72;
+      sScale[i] = ANIMATION_CONFIG.words.sorryMinScale + sRand() * ANIMATION_CONFIG.words.sorryScaleRange;
       sPhase[i] = sRand() * Math.PI * 2;
       sSpeed[i] = 0.6 + sRand() * 1.2;
       sDelay[i] = sRand();

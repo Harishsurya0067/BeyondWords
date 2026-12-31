@@ -5,13 +5,14 @@ import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 import { createSoftGlowTexture } from "./textures";
 import type { ChoreographyState } from "./WordCloudEngine";
+import { ANIMATION_CONFIG } from "./animationConfig";
 
 interface AmbientSparklesProps {
   choreography: React.MutableRefObject<ChoreographyState>;
   happyPulseRef: React.MutableRefObject<number>;
 }
 
-const SPARKLE_COUNT = 220;
+const SPARKLE_COUNT = ANIMATION_CONFIG.sparkles.count;
 
 export function AmbientSparkles({ choreography, happyPulseRef }: AmbientSparklesProps) {
   const matRef = useRef<THREE.PointsMaterial>(null);
@@ -46,7 +47,7 @@ export function AmbientSparkles({ choreography, happyPulseRef }: AmbientSparkles
       colors[i * 3] = c.r;
       colors[i * 3 + 1] = c.g;
       colors[i * 3 + 2] = c.b;
-      spd[i] = 0.25 + Math.random() * 0.6;
+      spd[i] = ANIMATION_CONFIG.sparkles.baseSpeed + Math.random() * ANIMATION_CONFIG.sparkles.speedRange;
     }
 
     const geo = new THREE.BufferGeometry();
@@ -70,7 +71,11 @@ export function AmbientSparkles({ choreography, happyPulseRef }: AmbientSparkles
 
     if (matRef.current) {
       matRef.current.opacity = visibility;
-      matRef.current.size = THREE.MathUtils.lerp(0.14, 0.24, Math.max(c.finaleProgress, happyPulseRef.current));
+      matRef.current.size = THREE.MathUtils.lerp(
+        ANIMATION_CONFIG.sparkles.baseSize,
+        ANIMATION_CONFIG.sparkles.finaleSize,
+        Math.max(c.finaleProgress, happyPulseRef.current)
+      );
     }
 
     if (pointsRef.current) {
