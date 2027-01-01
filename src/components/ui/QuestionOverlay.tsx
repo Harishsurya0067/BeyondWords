@@ -2,7 +2,17 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Send, Loader2, RotateCcw, Sparkles, ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
+import {
+  Send,
+  Loader2,
+  RotateCcw,
+  Sparkles,
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  MessageCircle,
+  X,
+} from "lucide-react";
 import type { ClosingConfigDTO, PhotoDTO, QuestionDTO } from "@/lib/types";
 import { HappyFaceIcon, HappyReactionCat, SadReactionCat } from "./FaceBadges";
 import { EscapingNoButton } from "./EscapingNoButton";
@@ -33,6 +43,8 @@ export function QuestionOverlay({
   onViewOnlyNext,
 }: QuestionOverlayProps) {
   const [draft, setDraft] = useState("");
+  const [commonComment, setCommonComment] = useState("");
+  const [commentOpen, setCommentOpen] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const [yesHovered, setYesHovered] = useState(false);
   const [noDodging, setNoDodging] = useState(false);
@@ -43,6 +55,8 @@ export function QuestionOverlay({
 
   useEffect(() => {
     setDraft("");
+    setCommonComment("");
+    setCommentOpen(false);
     setLocalError(null);
     if (currentIndex > 0) {
       void audioManager.playSfx("question_transition");
@@ -82,7 +96,11 @@ export function QuestionOverlay({
       return;
     }
     setLocalError(null);
-    onSubmitOpenEnded(draft);
+    const combinedText =
+      commonComment.trim().length > 0
+        ? `${draft}\n\n[Comment: ${commonComment.trim()}]`
+        : draft;
+    onSubmitOpenEnded(combinedText);
   };
 
   const handleTextareaKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -111,12 +129,46 @@ export function QuestionOverlay({
           transition={{ duration: 0.52, ease: [0.22, 1, 0.36, 1] }}
           className="sky-glass pointer-events-auto w-full max-w-[660px] rounded-[24px] sm:rounded-[28px] px-5 py-5 sm:px-8 sm:py-7 text-center overflow-visible"
         >
-          {/* Minimal step whisper */}
-          <div className="mb-3 flex items-center justify-center gap-2">
-            <span className="h-1 w-1 rounded-full bg-[#ff4f97]" aria-hidden="true" />
-            <span className="font-display text-[11px] font-medium tracking-[0.2em] uppercase text-[#0b0e14]/55">
-              {currentIndex + 1} / {totalQuestions}
-            </span>
+          {/* Minimal step whisper + common small comment icon for all questions */}
+          <div className="mb-3 relative flex items-center justify-center">
+            <div className="flex items-center gap-2">
+              <span className="h-1 w-1 rounded-full bg-[#ff4f97]" aria-hidden="true" />
+              <span className="font-display text-[11px] font-medium tracking-[0.2em] uppercase text-[#0b0e14]/55">
+                {currentIndex + 1} / {totalQuestions}
+              </span>
+            </div>
+
+            {question.type !== "VIEW_ONLY" && (
+              <button
+                type="button"
+                onMouseEnter={() => void audioManager.playSfx("button_hover")}
+                onClick={() => {
+                  void audioManager.playSfx("button_hover");
+                  setCommentOpen((v) => !v);
+                }}
+                title={commentOpen ? "Close comment" : "Add a comment"}
+                aria-label={commentOpen ? "Close comment" : "Add a comment"}
+                aria-expanded={commentOpen}
+                className={[
+                  "absolute right-0 flex h-8 w-8 items-center justify-center rounded-full border transition cursor-pointer",
+                  commentOpen || commonComment.trim().length > 0
+                    ? "bg-[#ff4f97]/14 border-[#ff4f97]/50 text-[#b81d60]"
+                    : "bg-white/65 border-white/85 text-[#0b0e14]/65 hover:text-[#0b0e14] hover:bg-white/90",
+                ].join(" ")}
+              >
+                {commentOpen ? (
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                ) : (
+                  <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                )}
+                {!commentOpen && commonComment.trim().length > 0 && (
+                  <span
+                    className="absolute -top-0.5 -right-0.5 h-2 w-2 rounded-full bg-[#ff4f97]"
+                    aria-hidden="true"
+                  />
+                )}
+              </button>
+            )}
           </div>
 
           <h2
@@ -126,6 +178,33 @@ export function QuestionOverlay({
           >
             {question.text}
           </h2>
+
+          {/* Common toggleable comment box opened via the small comment icon */}
+          <AnimatePresence>
+            {commentOpen && question.type !== "VIEW_ONLY" && (
+              <motion.div
+                initial={{ opacity: 0, height: 0, marginTop: 0 }}
+                animate={{ opacity: 1, height: "auto", marginTop: 12 }}
+                exit={{ opacity: 0, height: 0, marginTop: 0 }}
+                transition={{ duration: 0.22 }}
+                className="overflow-hidden text-left"
+              >
+                <label htmlFor={`common-comment-${question.id}`} className="sr-only">
+                  Optional comment
+                </label>
+                <textarea
+                  id={`common-comment-${question.id}`}
+                  rows={2}
+                  maxLength={5000}
+                  value={commonComment}
+                  onFocus={() => void audioManager.playSfx("textarea_focus")}
+                  onChange={(e) => setCommonComment(e.target.value)}
+                  placeholder="Write a note or comment..."
+                  className="w-full min-h-[56px] max-h-[120px] resize-y rounded-2xl bg-white/82 px-3.5 py-2 text-[0.9rem] leading-[1.45] text-[#0b0e14] placeholder:text-[#0b0e14]/45 border border-[#0b0e14]/12 shadow-inner focus:outline-none focus:ring-2 focus:ring-[#ff4f97]/60 focus:border-[#ff4f97] transition"
+                />
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {question.type === "VIEW_ONLY" ? (
             <div className="mt-6 flex flex-col items-center gap-3">
@@ -144,24 +223,6 @@ export function QuestionOverlay({
             </div>
           ) : question.type === "YES_NO" ? (
             <div className="mt-4 flex flex-col items-center gap-3">
-              {/* Optional comment box for YES/NO questions */}
-              <div className="w-full text-left">
-                <label htmlFor={`comment-${question.id}`} className="sr-only">
-                  Optional comment
-                </label>
-                <textarea
-                  id={`comment-${question.id}`}
-                  name="comment"
-                  rows={2}
-                  maxLength={10000}
-                  value={draft}
-                  onFocus={() => void audioManager.playSfx("textarea_focus")}
-                  onChange={(e) => setDraft(e.target.value)}
-                  placeholder="Add a comment (optional)..."
-                  className="w-full min-h-[64px] max-h-[140px] resize-y rounded-2xl bg-white/75 px-4 py-2.5 text-[0.92rem] leading-[1.5] text-[#0b0e14] placeholder:text-[#0b0e14]/45 border border-[#0b0e14]/12 shadow-inner focus:outline-none focus:ring-2 focus:ring-[#ff4f97]/60 focus:border-[#ff4f97] transition"
-                />
-              </div>
-
               {/* Cute reaction cats directly above YES & NO buttons */}
               <div className="flex items-end justify-center gap-10">
                 <div className="flex flex-col items-center">
@@ -184,7 +245,10 @@ export function QuestionOverlay({
                   onMouseLeave={() => setYesHovered(false)}
                   onClick={() => {
                     void audioManager.playSfx("button_yes");
-                    onSubmitYesNo("YES", draft.trim().length > 0 ? draft : undefined);
+                    onSubmitYesNo(
+                      "YES",
+                      commonComment.trim().length > 0 ? commonComment : undefined
+                    );
                   }}
                   className="yes-capsule inline-flex items-center justify-center gap-1.5 rounded-full px-5 py-2 text-sm font-semibold tracking-wide cursor-pointer disabled:opacity-65 disabled:cursor-wait"
                 >
@@ -201,21 +265,6 @@ export function QuestionOverlay({
                   resetKey={question.id}
                   onDodgingChange={setNoDodging}
                 />
-
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onMouseEnter={() => void audioManager.playSfx("button_hover")}
-                  onClick={() => {
-                    void audioManager.playSfx("question_transition");
-                    onViewOnlyNext();
-                  }}
-                  title="Continue animation flow without replying"
-                  className="inline-flex items-center justify-center gap-1.5 rounded-full bg-white/60 hover:bg-white/88 px-4 py-2 text-xs font-semibold text-[#0b0e14]/75 hover:text-[#0b0e14] border border-white/80 shadow-sm transition cursor-pointer disabled:opacity-50"
-                >
-                  <span>Just View</span>
-                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                </button>
               </div>
 
               {activeError && (
@@ -259,41 +308,24 @@ export function QuestionOverlay({
                   {draft.length > 0 ? `${draft.length.toLocaleString()} characters · Ctrl+Enter to send` : "Take your time. Line breaks are preserved."}
                 </span>
 
-                <div className="flex items-center gap-2.5 shrink-0">
-                  <button
-                    type="button"
-                    disabled={submitting}
-                    onMouseEnter={() => void audioManager.playSfx("button_hover")}
-                    onClick={() => {
-                      void audioManager.playSfx("question_transition");
-                      onViewOnlyNext();
-                    }}
-                    title="Continue animation flow without replying"
-                    className="inline-flex items-center justify-center gap-1.5 rounded-full bg-white/60 hover:bg-white/88 px-4 py-2 text-xs font-semibold text-[#0b0e14]/75 hover:text-[#0b0e14] border border-white/80 shadow-sm transition cursor-pointer disabled:opacity-50"
-                  >
-                    <span>Just View</span>
-                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                  </button>
-
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    onMouseEnter={() => void audioManager.playSfx("button_hover")}
-                    className="yes-capsule inline-flex items-center justify-center gap-2 rounded-full px-5 py-2 text-sm font-semibold cursor-pointer disabled:opacity-65 disabled:cursor-wait shrink-0"
-                  >
-                    {submitting ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                        <span>Saving...</span>
-                      </>
-                    ) : (
-                      <>
-                        <span>{currentIndex === totalQuestions - 1 ? "Send My Heart" : "Submit"}</span>
-                        <Send className="w-3.5 h-3.5" aria-hidden="true" />
-                      </>
-                    )}
-                  </button>
-                </div>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  onMouseEnter={() => void audioManager.playSfx("button_hover")}
+                  className="yes-capsule inline-flex items-center justify-center gap-2 rounded-full px-5 py-2 text-sm font-semibold cursor-pointer disabled:opacity-65 disabled:cursor-wait shrink-0"
+                >
+                  {submitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                      <span>Saving...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>{currentIndex === totalQuestions - 1 ? "Send My Heart" : "Submit"}</span>
+                      <Send className="w-3.5 h-3.5" aria-hidden="true" />
+                    </>
+                  )}
+                </button>
               </div>
 
               {activeError && (
