@@ -15,7 +15,6 @@ import type { ExperienceStage, PandaReaction } from "./three/ExperienceCanvas";
 import { NewYearFireworksIntro } from "./three/NewYearFireworksIntro";
 import { FinaleOverlay, QuestionOverlay } from "./ui/QuestionOverlay";
 import { AudioControls } from "./audio/AudioControls";
-import { MusicWaveVisualizer } from "./audio/MusicWaveVisualizer";
 import { audioManager } from "@/lib/audio/AudioManager";
 
 const ExperienceCanvas = dynamic(() => import("./three/ExperienceCanvas"), {
@@ -327,9 +326,6 @@ export function ExperienceClient() {
 
       {/* Minimal Floating Top-Right Audio Control & Enable Sound */}
       {mounted && <AudioControls />}
-
-      {/* Beat-Reactive Music Wave Visualizer (Bottom-Left) */}
-      {mounted && <MusicWaveVisualizer />}
 
       {/* Opening: Full-Screen ASCII Fireworks New Year 2027 */}
       <AnimatePresence>

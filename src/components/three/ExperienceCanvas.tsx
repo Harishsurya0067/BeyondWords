@@ -2060,6 +2060,171 @@ function SakuraGarden({ choreography }: { choreography: React.MutableRefObject<C
   );
 }
 
+// ==================== BEAT-REACTIVE 3D WAVE RIBBONS (BEHIND PANDA) ====================
+
+interface RibbonSpec {
+  freq: number;
+  speedMul: number;
+  phaseOffset: number;
+  yOffset: number;
+  halfWidth: number;
+  color: string;
+  baseOpacity: number;
+  ampScale: number;
+}
+
+const BEAT_RIBBONS: RibbonSpec[] = [
+  {
+    freq: 0.42,
+    speedMul: 0.75,
+    phaseOffset: 0.0,
+    yOffset: 0.06,
+    halfWidth: 0.014,
+    color: "#ffffff",
+    baseOpacity: 0.78,
+    ampScale: 1.0,
+  },
+  {
+    freq: 0.34,
+    speedMul: 0.56,
+    phaseOffset: 1.9,
+    yOffset: -0.04,
+    halfWidth: 0.022,
+    color: "#ffd6ec",
+    baseOpacity: 0.42,
+    ampScale: 0.85,
+  },
+  {
+    freq: 0.52,
+    speedMul: 0.64,
+    phaseOffset: 3.7,
+    yOffset: 0.14,
+    halfWidth: 0.036,
+    color: "#cfefff",
+    baseOpacity: 0.22,
+    ampScale: 0.72,
+  },
+];
+
+function BeatWaveRibbons({ choreography }: { choreography: React.MutableRefObject<ChoreographyState> }) {
+  const groupRef = useRef<THREE.Group>(null);
+  const matRefs = useRef<Array<THREE.MeshBasicMaterial | null>>([]);
+  const freqData = useMemo(() => new Uint8Array(128), []);
+  const timeData = useMemo(() => new Uint8Array(128), []);
+  const smoothRef = useRef({ phase: 0, energy: 0, beat: 0 });
+  const dirVec = useMemo(() => new THREE.Vector3(), []);
+
+  const SEGMENTS = 120;
+  const SPAN = 12.5;
+
+  const geometries = useMemo(() => {
+    return BEAT_RIBBONS.map(() => {
+      const geo = new THREE.BufferGeometry();
+      const positions = new Float32Array((SEGMENTS + 1) * 2 * 3);
+      const indices: number[] = [];
+      for (let i = 0; i < SEGMENTS; i++) {
+        const a = i * 2;
+        const b = a + 1;
+        const c = a + 2;
+        const d = a + 3;
+        indices.push(a, b, c, b, d, c);
+      }
+      geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+      geo.setIndex(indices);
+      return geo;
+    });
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      geometries.forEach((g) => g.dispose());
+    };
+  }, [geometries]);
+
+  useFrame((state) => {
+    const grp = groupRef.current;
+    if (!grp) return;
+    const c = choreography.current;
+    const vis = THREE.MathUtils.smoothstep(c.sakuraProgress, 0.15, 0.55);
+    grp.visible = vis > 0.01;
+    if (!grp.visible) return;
+
+    // Anchor 1.95 units behind the Red Panda relative to the active camera angle
+    state.camera.getWorldDirection(dirVec);
+    grp.position.set(0, 0.25, 0).addScaledVector(dirVec, 1.95);
+    grp.quaternion.copy(state.camera.quaternion);
+
+    const { bass, mid, beat, active } = audioManager.getBeatMetrics(freqData, timeData);
+    const sm = smoothRef.current;
+    const targetEnergy = active ? Math.min(1, bass * 0.65 + mid * 0.45) : 0;
+    sm.energy += (targetEnergy - sm.energy) * 0.16;
+    sm.beat += (beat - sm.beat) * 0.24;
+    sm.phase += active ? 0.018 + sm.beat * 0.032 : 0.007;
+
+    const baseAmp = active ? 0.22 + sm.energy * 0.36 + sm.beat * 0.26 : 0.14;
+
+    BEAT_RIBBONS.forEach((spec, rIdx) => {
+      const geo = geometries[rIdx];
+      const attr = geo.getAttribute("position") as THREE.BufferAttribute;
+      const arr = attr.array as Float32Array;
+      const hw = spec.halfWidth * (1 + (active ? sm.beat * 0.35 : 0));
+
+      for (let i = 0; i <= SEGMENTS; i++) {
+        const u = i / SEGMENTS;
+        const x = (u - 0.5) * SPAN;
+        const env = 0.28 + 0.72 * Math.sin(u * Math.PI);
+
+        let audioSample = 0;
+        if (active) {
+          const idx = Math.min(timeData.length - 1, Math.floor(u * (timeData.length - 1)));
+          audioSample = (timeData[idx] - 128) / 128;
+        }
+
+        const wave1 = Math.sin(x * spec.freq + sm.phase * spec.speedMul + spec.phaseOffset);
+        const wave2 = 0.42 * Math.sin(x * spec.freq * 1.65 - sm.phase * spec.speedMul * 0.7 + spec.phaseOffset * 1.4);
+        const y =
+          spec.yOffset +
+          env * ((wave1 + wave2) * baseAmp * spec.ampScale + audioSample * (0.14 + sm.beat * 0.22));
+
+        const vIdx = i * 6;
+        arr[vIdx] = x;
+        arr[vIdx + 1] = y + hw;
+        arr[vIdx + 2] = -rIdx * 0.08;
+
+        arr[vIdx + 3] = x;
+        arr[vIdx + 4] = y - hw;
+        arr[vIdx + 5] = -rIdx * 0.08;
+      }
+      attr.needsUpdate = true;
+
+      const mat = matRefs.current[rIdx];
+      if (mat) {
+        mat.opacity = vis * (spec.baseOpacity + (active ? sm.beat * 0.22 : 0));
+      }
+    });
+  });
+
+  return (
+    <group ref={groupRef} visible={false}>
+      {BEAT_RIBBONS.map((spec, idx) => (
+        <mesh key={`beat-ribbon-${idx}`} geometry={geometries[idx]} frustumCulled={false}>
+          <meshBasicMaterial
+            ref={(m) => {
+              matRefs.current[idx] = m;
+            }}
+            color={spec.color}
+            transparent
+            opacity={0}
+            side={THREE.DoubleSide}
+            depthWrite={false}
+            blending={THREE.AdditiveBlending}
+          />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
 // ==================== AMBIENT SPARKLES ====================
 
 function AmbientSparkles({
@@ -2477,6 +2642,7 @@ function SceneController({
 
       <CameraRig choreography={choreography} />
       <SakuraGarden choreography={choreography} />
+      <BeatWaveRibbons choreography={choreography} />
       <WordCloudEngine choreography={choreography} />
       <RedPanda
         choreography={choreography}
