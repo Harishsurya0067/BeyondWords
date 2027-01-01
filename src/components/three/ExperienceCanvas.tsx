@@ -96,7 +96,7 @@ export const ANIMATION_CONFIG = {
   },
 } as const;
 
-export type ExperienceStage = "intro" | "questions" | "final_surprise";
+export type ExperienceStage = "intro" | "garden_orbit" | "questions" | "final_surprise";
 export type PandaReaction = "hopeful" | "happy" | "sad" | "listening" | "warm";
 
 export interface ChoreographyState {
@@ -107,6 +107,10 @@ export interface ChoreographyState {
   night: number;              // 0..1 twilight turns into moonlit night
   journey: number;            // 0..1 slow walk forward along the garden pathway
   hearts: number;             // 0..1 floating hearts
+  orbitAngle: number;         // 0..2π genuine 360° 3D camera orbit angle
+  orbitBlend: number;         // 0..1 blend between settled front framing and 360° orbit
+  orbitRadius: number;        // orbital camera distance from scene center
+  orbitHeight: number;        // orbital camera vertical arc height
   sorryAppear: number;        // 0..1 SORRY words fall like rain at finale
   sorryTextForm: number;
   sorryTextDisperse: number;
@@ -129,6 +133,7 @@ interface ExperienceCanvasProps {
   skipSignal: number;
   replaySignal: number;
   onIntroComplete: () => void;
+  onOrbitComplete?: () => void;
   onPhaseLabel?: (label: string) => void;
 }
 
@@ -1752,7 +1757,8 @@ function SakuraGarden({ choreography }: { choreography: React.MutableRefObject<C
     groundGeo.computeVertexNormals();
 
     const pathCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0.45, 0, 7.5),
+      new THREE.Vector3(0.45, 0, 12.5),
+      new THREE.Vector3(0.15, 0, 7.5),
       new THREE.Vector3(-0.35, 0, 4.2),
       new THREE.Vector3(0.25, 0, 1.0),
       new THREE.Vector3(-0.55, 0, -2.5),
@@ -1760,13 +1766,13 @@ function SakuraGarden({ choreography }: { choreography: React.MutableRefObject<C
       new THREE.Vector3(-0.4, 0, -11.5),
       new THREE.Vector3(0.6, 0, -16.5),
     ]);
-    const pathGeo = new THREE.TubeGeometry(pathCurve, 72, 0.78, 8, false);
+    const pathGeo = new THREE.TubeGeometry(pathCurve, 84, 0.78, 8, false);
     pathGeo.scale(1, 0.08, 1);
     pathGeo.translate(0, -1.09, 0);
 
     const stones: Array<{ pos: [number, number, number]; rotY: number; scale: [number, number, number] }> = [];
-    for (let i = 0; i < 24; i++) {
-      const t = i / 23;
+    for (let i = 0; i < 30; i++) {
+      const t = i / 29;
       const pt = pathCurve.getPoint(t);
       stones.push({
         pos: [pt.x + (rand() - 0.5) * 0.36, -1.01, pt.z + (rand() - 0.5) * 0.2],
@@ -1782,6 +1788,11 @@ function SakuraGarden({ choreography }: { choreography: React.MutableRefObject<C
       { base: [4.3, -1.02, -6.2], lean: [-1.5, 3.7, 0.8], scale: 1.15 },
       { base: [-2.8, -1.02, -10.5], lean: [1.2, 3.4, 0.5], scale: 1.0 },
       { base: [3.4, -1.02, -11.0], lean: [-1.3, 3.5, 0.4], scale: 1.05 },
+      // Surrounding outer-ring Sakura trees for full 360° 3D camera orbit depth (kept clear of center front view)
+      { base: [-5.8, -1.04, 4.2], lean: [1.1, 3.5, -0.7], scale: 1.08 },
+      { base: [5.9, -1.04, 3.9], lean: [-1.2, 3.4, -0.6], scale: 1.06 },
+      { base: [-4.2, -1.02, 9.2], lean: [1.3, 3.6, -1.0], scale: 1.12 },
+      { base: [4.5, -1.02, 9.4], lean: [-1.2, 3.5, -0.9], scale: 1.1 },
     ];
 
     const trunkGeos: THREE.BufferGeometry[] = [];
@@ -1973,11 +1984,15 @@ function SakuraGarden({ choreography }: { choreography: React.MutableRefObject<C
         <meshStandardMaterial roughness={0.8} side={THREE.DoubleSide} emissive="#4a2035" emissiveIntensity={0.3} />
       </instancedMesh>
       {[
-        [-9, 8, 2.6, "#8d6f92"],
-        [1, 11, 1.7, "#a583a4"],
-        [10, 9, 2.9, "#806689"],
-      ].map(([x, w, h, color]) => (
-        <mesh key={`hill-${x}`} position={[x as number, -1.2, -17]} scale={[w as number, h as number, 2]}>
+        [-9, 8, 2.6, "#8d6f92", -17, 0],
+        [1, 11, 1.7, "#a583a4", -17, 0],
+        [10, 9, 2.9, "#806689", -17, 0],
+        [-7, 9, 2.4, "#86688c", 18, 0],
+        [7, 10, 2.2, "#97789d", 18, 0],
+        [-17, 8, 2.5, "#836689", 0, Math.PI / 2],
+        [17, 8, 2.5, "#8a6d90", 0, Math.PI / 2],
+      ].map(([x, w, h, color, z, rotY], idx) => (
+        <mesh key={`hill-${idx}`} position={[x as number, -1.2, z as number]} rotation={[0, rotY as number, 0]} scale={[w as number, h as number, 2]}>
           <sphereGeometry args={[1, 32, 16]} />
           <meshStandardMaterial color={color as string} roughness={1} />
         </mesh>
@@ -2000,6 +2015,25 @@ function SakuraGarden({ choreography }: { choreography: React.MutableRefObject<C
           <meshStandardMaterial color="#8d8480" roughness={0.9} />
         </mesh>
         <pointLight ref={lanternLightRef} position={[0, 0.78, 0.1]} color="#ffca88" intensity={0} distance={5.5} decay={2} />
+      </group>
+      <group position={[2.6, -1.04, 4.4]}>
+        <mesh position={[0, 0.16, 0]} castShadow>
+          <cylinderGeometry args={[0.16, 0.22, 0.32, 6]} />
+          <meshStandardMaterial color="#9e9692" roughness={0.9} />
+        </mesh>
+        <mesh position={[0, 0.48, 0]} castShadow>
+          <cylinderGeometry args={[0.09, 0.11, 0.36, 6]} />
+          <meshStandardMaterial color="#9e9692" roughness={0.9} />
+        </mesh>
+        <mesh position={[0, 0.76, 0]}>
+          <boxGeometry args={[0.22, 0.22, 0.22]} />
+          <meshStandardMaterial color="#ffe5b8" emissive="#ffb86b" emissiveIntensity={1.3} roughness={0.5} />
+        </mesh>
+        <mesh position={[0, 0.98, 0]} castShadow>
+          <coneGeometry args={[0.3, 0.19, 6]} />
+          <meshStandardMaterial color="#8d8480" roughness={0.9} />
+        </mesh>
+        <pointLight position={[0, 0.78, 0.1]} color="#ffca88" intensity={0.9} distance={5.0} decay={2} />
       </group>
       <instancedMesh ref={petalRef} args={[gardenData.petalGeo, undefined, petalCount]} frustumCulled={false}>
         <meshBasicMaterial color="#ffc8de" side={THREE.DoubleSide} transparent opacity={0} depthWrite={false} />
@@ -2104,10 +2138,26 @@ function CameraRig({ choreography }: { choreography: React.MutableRefObject<Chor
     const finalZ = THREE.MathUtils.lerp(targetZ, camCfg.finaleDistance, c.finaleProgress) * responsiveDist;
     const targetY = THREE.MathUtils.lerp(0.18, 0.28, c.pandaReveal);
 
-    camera.position.z = THREE.MathUtils.lerp(camera.position.z, finalZ + Math.sin(t * 0.35) * camCfg.breatheAmpZ, camCfg.lerpSpeed);
-    camera.position.y = THREE.MathUtils.lerp(camera.position.y, targetY + Math.cos(t * 0.28) * camCfg.breatheAmpY, camCfg.lerpSpeed);
-    camera.position.x = THREE.MathUtils.lerp(camera.position.x, Math.sin(t * 0.22) * camCfg.breatheAmpX, camCfg.lerpSpeed);
-    camera.lookAt(0, c.pandaOffsetY * 0.45 + 0.12, 0);
+    const baseX = Math.sin(t * 0.22) * camCfg.breatheAmpX;
+    const baseY = targetY + Math.cos(t * 0.28) * camCfg.breatheAmpY;
+    const baseZ = finalZ + Math.sin(t * 0.35) * camCfg.breatheAmpZ;
+
+    const r = c.orbitRadius * responsiveDist;
+    const orbitX = Math.sin(c.orbitAngle) * r;
+    const orbitZ = Math.cos(c.orbitAngle) * r;
+    const orbitY = c.orbitHeight;
+
+    const desiredX = THREE.MathUtils.lerp(baseX, orbitX, c.orbitBlend);
+    const desiredY = THREE.MathUtils.lerp(baseY, orbitY, c.orbitBlend);
+    const desiredZ = THREE.MathUtils.lerp(baseZ, orbitZ, c.orbitBlend);
+
+    const trackSpeed = THREE.MathUtils.lerp(camCfg.lerpSpeed, 0.16, c.orbitBlend);
+    camera.position.x = THREE.MathUtils.lerp(camera.position.x, desiredX, trackSpeed);
+    camera.position.y = THREE.MathUtils.lerp(camera.position.y, desiredY, trackSpeed);
+    camera.position.z = THREE.MathUtils.lerp(camera.position.z, desiredZ, trackSpeed);
+
+    const lookY = THREE.MathUtils.lerp(c.pandaOffsetY * 0.45 + 0.12, 0.38, c.orbitBlend);
+    camera.lookAt(0, lookY, 0);
   });
   return null;
 }
@@ -2116,21 +2166,22 @@ function SceneController({
   stage,
   currentQuestionIndex = 0,
   pandaReaction = "hopeful",
-  isRestoredPartial,
   happyPulseRef,
-  skipSignal,
   replaySignal,
-  onIntroComplete,
-  onPhaseLabel,
+  onOrbitComplete,
 }: ExperienceCanvasProps) {
   const choreography = useRef<ChoreographyState>({
     hnyAppear: 0,
     hnyForm: 0,
-    hnyDissolve: 0,
-    sakuraProgress: 0,
-    night: 0,
+    hnyDissolve: 1,
+    sakuraProgress: 0.48,
+    night: 0.18,
     journey: 0,
-    hearts: 0,
+    hearts: 0.25,
+    orbitAngle: 0,
+    orbitBlend: 1,
+    orbitRadius: 7.5,
+    orbitHeight: 1.9,
     sorryAppear: 0,
     sorryTextForm: 0,
     sorryTextDisperse: 0,
@@ -2138,54 +2189,30 @@ function SceneController({
     sorryTint: 0,
     sorryAbsorb: 0,
     pandaReveal: 0,
-    pandaMood: 0,
-    pandaOffsetY: 0,
-    pandaScale: 1,
+    pandaMood: 0.35,
+    pandaOffsetY: 0.78,
+    pandaScale: 0.82,
     finaleProgress: 0,
   });
 
   const timelineRef = useRef<gsap.core.Timeline | null>(null);
-  const completedRef = useRef(false);
+  const onOrbitCompleteRef = useRef(onOrbitComplete);
+  onOrbitCompleteRef.current = onOrbitComplete;
 
-  const runIntroTimeline = (fastMode = false) => {
+  const prepareIntroBackdrop = () => {
     if (timelineRef.current) timelineRef.current.kill();
-    completedRef.current = false;
-    const c = choreography.current;
-
-    if (fastMode) {
-      gsap.set(c, {
-        hnyAppear: 0,
-        hnyForm: 1,
-        hnyDissolve: 1,
-        sakuraProgress: 1,
-        night: 1,
-        journey: 1,
-        hearts: 1,
-        sorryAppear: 0,
-        sorryTextForm: 0,
-        sorryTextDisperse: 0,
-        sorryForm: 0,
-        sorryTint: 0,
-        sorryAbsorb: 0,
-        pandaReveal: 1,
-        pandaMood: 0.35,
-        pandaOffsetY: 0.78,
-        pandaScale: 0.82,
-        finaleProgress: 0,
-      });
-      onPhaseLabel?.("");
-      onIntroComplete();
-      return;
-    }
-
-    gsap.set(c, {
+    gsap.set(choreography.current, {
       hnyAppear: 0,
       hnyForm: 0,
-      hnyDissolve: 0,
-      sakuraProgress: 0,
-      night: 0,
+      hnyDissolve: 1,
+      sakuraProgress: 0.48,
+      night: 0.18,
       journey: 0,
-      hearts: 0,
+      hearts: 0.25,
+      orbitAngle: 0,
+      orbitBlend: 1,
+      orbitRadius: 7.5,
+      orbitHeight: 1.9,
       sorryAppear: 0,
       sorryTextForm: 0,
       sorryTextDisperse: 0,
@@ -2198,93 +2225,135 @@ function SceneController({
       pandaScale: 0.82,
       finaleProgress: 0,
     });
-
-    const prefersReduced =
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-    const tl = gsap.timeline({
-      onComplete: () => {
-        if (!completedRef.current) {
-          completedRef.current = true;
-          onPhaseLabel?.("");
-          onIntroComplete();
-        }
-      },
-    });
-
-    if (prefersReduced) {
-      tl.to(c, { sakuraProgress: 1, night: 1, journey: 1, hearts: 1, pandaReveal: 1, duration: 0.9 });
-      timelineRef.current = tl;
-      return;
-    }
-
-    // Wait cleanly underneath the New Year ASCII Fireworks overlay, pre-warming the Sakura twilight scene
-    gsap.set(c, {
-      hnyAppear: 0,
-      hnyForm: 0,
-      hnyDissolve: 1,
-      sakuraProgress: 0.45,
-      night: 0.3,
-      journey: 0.4,
-      hearts: 0.4,
-      pandaReveal: 0,
-      pandaMood: 0.35,
-      pandaOffsetY: 0.78,
-      pandaScale: 0.82,
-    });
   };
 
   useEffect(() => {
-    if (stage === "final_surprise") {
-      return;
-    }
-
-    if (isRestoredPartial) {
-      runIntroTimeline(true);
-    } else if (stage === "intro") {
-      runIntroTimeline(false);
-    }
-
-    return () => {
-      timelineRef.current?.kill();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    if (skipSignal === 0) return;
-    if (timelineRef.current) timelineRef.current.kill();
-    gsap.to(choreography.current, {
-      hnyDissolve: 1,
-      sakuraProgress: 1,
-      night: 1,
-      journey: 1,
-      hearts: 1,
-      pandaReveal: 1,
-      pandaOffsetY: 0.78,
-      pandaScale: 0.82,
-      duration: 0.9,
-      ease: "power3.inOut",
-      onComplete: () => {
-        if (!completedRef.current) {
-          completedRef.current = true;
-          onIntroComplete();
-        }
-      },
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [skipSignal]);
-
-  useEffect(() => {
     if (replaySignal === 0) return;
-    runIntroTimeline(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    prepareIntroBackdrop();
   }, [replaySignal]);
 
   useEffect(() => {
     const c = choreography.current;
+
+    if (stage === "intro") {
+      prepareIntroBackdrop();
+      return;
+    }
+
+    if (stage === "garden_orbit") {
+      if (timelineRef.current) timelineRef.current.kill();
+      const prefersReduced =
+        typeof window !== "undefined" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      if (prefersReduced) {
+        gsap.to(c, {
+          hnyDissolve: 1,
+          sakuraProgress: 1,
+          night: 1,
+          journey: 1,
+          hearts: 1,
+          orbitBlend: 0,
+          pandaReveal: 1,
+          pandaOffsetY: 0.78,
+          pandaScale: 0.82,
+          pandaMood: 0.35,
+          duration: 0.9,
+          ease: "power2.out",
+          onComplete: () => {
+            onOrbitCompleteRef.current?.();
+          },
+        });
+        return;
+      }
+
+      // Reset orbit angle to 0 (front-facing wide scenic arc) and sweep a genuine 360° around the 3D Sakura garden
+      gsap.set(c, {
+        hnyDissolve: 1,
+        sakuraProgress: 0.48,
+        night: 0.18,
+        journey: 0,
+        hearts: 0.25,
+        orbitAngle: 0,
+        orbitBlend: 1,
+        orbitRadius: 7.5,
+        orbitHeight: 1.9,
+        pandaReveal: 0,
+        pandaMood: 0.35,
+        pandaOffsetY: 0.78,
+        pandaScale: 0.82,
+        finaleProgress: 0,
+      });
+
+      const orbitTl = gsap.timeline({
+        onComplete: () => {
+          onOrbitCompleteRef.current?.();
+        },
+      });
+
+      orbitTl
+        .to(
+          c,
+          {
+            orbitAngle: Math.PI * 2,
+            duration: 8.0,
+            ease: "power2.inOut",
+          },
+          0
+        )
+        .to(
+          c,
+          {
+            sakuraProgress: 1,
+            night: 1,
+            journey: 1,
+            hearts: 1,
+            duration: 4.2,
+            ease: "power1.inOut",
+          },
+          0
+        )
+        .to(
+          c,
+          {
+            pandaReveal: 1,
+            duration: 2.8,
+            ease: "power2.out",
+            onStart: () => {
+              void audioManager.setMusicStage("panda_appearance");
+              void audioManager.playSfx("panda_appearance");
+            },
+          },
+          2.6
+        )
+        .to(
+          c,
+          {
+            orbitRadius: ANIMATION_CONFIG.camera.pandaDistance,
+            orbitHeight: 0.28,
+            duration: 2.8,
+            ease: "power2.inOut",
+          },
+          4.8
+        )
+        .to(
+          c,
+          {
+            orbitBlend: 0,
+            duration: 0.85,
+            ease: "power2.out",
+          },
+          7.15
+        );
+
+      timelineRef.current = orbitTl;
+      return () => {
+        orbitTl.kill();
+      };
+    }
+
     if (stage === "questions") {
+      if (timelineRef.current) timelineRef.current.kill();
       void audioManager.setMusicStage(
         currentQuestionIndex >= 23 ? "questions_after_23" : "questions"
       );
@@ -2294,16 +2363,18 @@ function SceneController({
         night: 1,
         journey: 1,
         hearts: 1,
+        orbitBlend: 0,
         pandaReveal: 1,
         pandaOffsetY: 0.78,
         pandaScale: 0.82,
         pandaMood: 0.35,
         finaleProgress: 0,
-        duration: 2.1,
+        duration: 1.4,
         ease: "power3.inOut",
       });
     } else if (stage === "final_surprise") {
       if (timelineRef.current) timelineRef.current.kill();
+      gsap.set(c, { orbitBlend: 0 });
       const prefersReduced =
         typeof window !== "undefined" &&
         window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -2400,7 +2471,16 @@ function SceneController({
       <FloatingHearts choreography={choreography} />
 
       <ContactShadows
-        position={[0, -1.04 + (stage === "questions" ? 0.64 : stage === "final_surprise" ? 0.42 : 0.08), 0]}
+        position={[
+          0,
+          -1.04 +
+            (stage === "questions" || stage === "garden_orbit"
+              ? 0.64
+              : stage === "final_surprise"
+                ? 0.42
+                : 0.08),
+          0,
+        ]}
         opacity={stage === "intro" ? 0.0 : 0.24}
         scale={6.5}
         blur={2.6}

@@ -138,13 +138,32 @@ export function ExperienceClient() {
       ? questions[currentQuestionIndex]
       : null;
 
-  const handleIntroComplete = useCallback(() => {
+  const handleOrbitComplete = useCallback(() => {
     if (isCompleted) {
       setStage("final_surprise");
     } else {
       setStage("questions");
     }
   }, [isCompleted]);
+
+  const handleIntroComplete = useCallback(
+    (skipped?: boolean) => {
+      if (skipped) {
+        handleOrbitComplete();
+      } else {
+        setStage("garden_orbit");
+      }
+    },
+    [handleOrbitComplete]
+  );
+
+  const handleSkip = () => {
+    if (stage === "intro") {
+      setSkipSignal((n) => n + 1);
+    } else if (stage === "garden_orbit") {
+      handleOrbitComplete();
+    }
+  };
 
   const handleSubmitAnswer = async (
     payload: { yesNoAnswer?: "YES" | "NO"; textAnswer?: string }
@@ -221,6 +240,7 @@ export function ExperienceClient() {
   };
 
   const handleReplay = () => {
+    setSkipSignal(0);
     setViewedQuestionIds(new Set());
     setStage("intro");
     setReplaySignal((n) => n + 1);
@@ -264,7 +284,8 @@ export function ExperienceClient() {
           happyPulseRef={happyPulseRef}
           skipSignal={skipSignal}
           replaySignal={replaySignal}
-          onIntroComplete={handleIntroComplete}
+          onIntroComplete={() => handleIntroComplete(true)}
+          onOrbitComplete={handleOrbitComplete}
         />
       )}
 
@@ -285,9 +306,9 @@ export function ExperienceClient() {
         )}
       </AnimatePresence>
 
-      {/* Subtle Skip affordance only during intro (keeps screen minimal & clutter-free) */}
+      {/* Subtle Skip affordance during intro and 360° 3D reveal orbit (keeps screen minimal & clutter-free) */}
       <AnimatePresence>
-        {stage === "intro" && (
+        {(stage === "intro" || stage === "garden_orbit") && (
           <motion.button
             type="button"
             initial={{ opacity: 0 }}
@@ -295,7 +316,7 @@ export function ExperienceClient() {
             exit={{ opacity: 0 }}
             whileHover={{ opacity: 1 }}
             transition={{ delay: 1.5, duration: 0.6 }}
-            onClick={() => setSkipSignal((n) => n + 1)}
+            onClick={handleSkip}
             className="fixed bottom-4 right-4 sm:bottom-6 sm:right-7 z-30 group inline-flex items-center gap-1.5 rounded-full bg-white/62 hover:bg-white/88 px-4 py-2 text-[11px] font-semibold tracking-wider uppercase text-[#0b0e14]/85 hover:text-[#0b0e14] backdrop-blur-md border border-white/80 shadow-[0_6px_20px_rgba(11,14,20,0.08)] transition-all duration-200 cursor-pointer"
           >
             <span>Skip</span>

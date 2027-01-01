@@ -52,9 +52,11 @@ export function Atmosphere({ choreography }: Props) {
     };
     const starPos = new Float32Array(420 * 3);
     for (let i = 0; i < 420; i++) {
-      starPos[i * 3] = (Math.random() - 0.5) * 44;
-      starPos[i * 3 + 1] = Math.random() * 18 - 2;
-      starPos[i * 3 + 2] = -18 - Math.random() * 6;
+      const theta = Math.random() * Math.PI * 2;
+      const dist = 22 + Math.random() * 8;
+      starPos[i * 3] = Math.cos(theta) * dist;
+      starPos[i * 3 + 1] = Math.random() * 18 - 1;
+      starPos[i * 3 + 2] = Math.sin(theta) * dist;
     }
     const stars = new THREE.BufferGeometry();
     stars.setAttribute("position", new THREE.BufferAttribute(starPos, 3));
