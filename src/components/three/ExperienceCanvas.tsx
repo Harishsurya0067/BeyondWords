@@ -142,6 +142,7 @@ interface ExperienceCanvasProps {
   flowerPaused?: boolean;
   onFlowerPhotoIndexChange?: (idx: number) => void;
   onAllFlowerPhotosViewed?: () => void;
+  onFlowerUserInteract?: () => void;
   onPhaseLabel?: (label: string) => void;
 }
 
@@ -2366,6 +2367,7 @@ function SceneController({
   flowerPaused = false,
   onFlowerPhotoIndexChange,
   onAllFlowerPhotosViewed,
+  onFlowerUserInteract,
 }: ExperienceCanvasProps) {
   const choreography = useRef<ChoreographyState>({
     hnyAppear: 0,
@@ -2655,6 +2657,7 @@ function SceneController({
         paused={flowerPaused}
         onActivePhotoIndexChange={onFlowerPhotoIndexChange ?? (() => {})}
         onAllPhotosViewed={onAllFlowerPhotosViewed}
+        onUserInteract={onFlowerUserInteract}
       />
     );
   }

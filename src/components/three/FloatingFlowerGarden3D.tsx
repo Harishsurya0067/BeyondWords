@@ -2,6 +2,8 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
+import { OrbitControls } from "@react-three/drei";
+import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import * as THREE from "three";
 import gsap from "gsap";
 import type { PhotoDTO } from "@/lib/types";
@@ -12,9 +14,10 @@ interface FloatingFlowerGarden3DProps {
   paused: boolean;
   onActivePhotoIndexChange: (index: number) => void;
   onAllPhotosViewed?: () => void;
+  onUserInteract?: () => void;
 }
 
-const HEART_SIZE = 5.4;
+const HEART_SIZE = 6.2;
 const BLINK_SPEED = 3.0;
 const FLOWER_COLORS = [
   "#ff4f8b",
@@ -107,15 +110,15 @@ interface SampledPhotoData {
 
 /**
  * Samples pixel coordinates and colors from a loaded HTMLImageElement into
- * reusable particle target & color buffers while preserving exact aspect ratio.
+ * full-scale 3D sculptural flower-particle buffers with curved depth relief.
  */
 function sampleImageToParticleData(
   img: HTMLImageElement,
   particleCount: number
 ): SampledPhotoData {
-  const gridW = 160;
+  const gridW = 192;
   const rawAspect = img.naturalHeight > 0 ? img.naturalWidth / img.naturalHeight : 1;
-  const gridH = Math.max(40, Math.round(gridW / Math.max(0.25, Math.min(4, rawAspect))));
+  const gridH = Math.max(48, Math.round(gridW / Math.max(0.25, Math.min(4, rawAspect))));
 
   const off = document.createElement("canvas");
   off.width = gridW;
@@ -124,12 +127,11 @@ function sampleImageToParticleData(
   ctx.drawImage(img, 0, 0, gridW, gridH);
   const px = ctx.getImageData(0, 0, gridW, gridH).data;
 
-  // Deterministic stratified pixel sampling so facial features remain crisp and evenly covered
   const targets = new Float32Array(particleCount * 3);
   const colors = new Float32Array(particleCount * 3);
 
   const PIC_MAX_H = 5.4;
-  const PIC_MAX_W = 7.4;
+  const PIC_MAX_W = 8.6;
   let planeW = PIC_MAX_H * rawAspect;
   let planeH = PIC_MAX_H;
   if (planeW > PIC_MAX_W) {
@@ -137,11 +139,10 @@ function sampleImageToParticleData(
     planeH = PIC_MAX_W / Math.max(0.25, rawAspect);
   }
 
-  const centerY = 3.9;
+  const centerY = 3.55;
 
   for (let n = 0; n < particleCount; n++) {
-    // Low-discrepancy / Halton-like distribution across full UV rectangle
-    const gx = ((n * 0.61803398875) % 1);
+    const gx = (n * 0.61803398875) % 1;
     const gy = (n + 0.5) / particleCount;
     const u = Math.min(0.998, Math.max(0.002, gx));
     const v = Math.min(0.998, Math.max(0.002, gy));
@@ -155,18 +156,20 @@ function sampleImageToParticleData(
     const b = px[idx + 2] / 255;
     const lum = (r + g + b) / 3;
 
-    // Slight dimensional depth relief based on brightness
-    const depthZ = (lum - 0.5) * 0.28 + (((n * 13.37) % 1) - 0.5) * 0.08;
+    const xPos = (u - 0.5) * planeW;
+    const yPos = centerY + (0.5 - v) * planeH;
+    // Gentle 3D curved arc + luminance relief so orbiting reveals true volumetric depth
+    const arcCurve = Math.cos((u - 0.5) * 1.45) * 0.42 - 0.25;
+    const depthZ = arcCurve + (lum - 0.5) * 0.34 + (((n * 13.37) % 1) - 0.5) * 0.1;
 
-    targets[n * 3] = (u - 0.5) * planeW;
-    targets[n * 3 + 1] = centerY + (0.5 - v) * planeH;
+    targets[n * 3] = xPos;
+    targets[n * 3 + 1] = yPos;
     targets[n * 3 + 2] = depthZ;
 
-    // Keep dark shadows rich enough to read clearly instead of vanishing
     const boost = lum < 0.08 ? 0.12 : 1.0;
-    colors[n * 3] = Math.min(1, r * 1.06 + boost * 0.04);
-    colors[n * 3 + 1] = Math.min(1, g * 1.06 + boost * 0.04);
-    colors[n * 3 + 2] = Math.min(1, b * 1.06 + boost * 0.05);
+    colors[n * 3] = Math.min(1, r * 1.08 + boost * 0.04);
+    colors[n * 3 + 1] = Math.min(1, g * 1.08 + boost * 0.04);
+    colors[n * 3 + 2] = Math.min(1, b * 1.08 + boost * 0.05);
   }
 
   return { targets, colors, aspect: rawAspect };
@@ -187,19 +190,18 @@ const GARDEN_VERTEX_SHADER = /* glsl */ `
 
   void main() {
     vec3 p = position;
-    // Gentle breeze sway across flower meadow
-    p.x += sin(uTime * 0.8 + aDat.z * 25.0) * 0.04;
-    p.z += cos(uTime * 0.7 + aDat.z * 19.0) * 0.04;
+    p.x += sin(uTime * 0.8 + aDat.z * 25.0) * 0.05;
+    p.z += cos(uTime * 0.7 + aDat.z * 19.0) * 0.05;
 
     vec4 mv = modelViewMatrix * vec4(p, 1.0);
     gl_Position = projectionMatrix * mv;
-    gl_PointSize = clamp(aDat.x * uScale / max(0.5, -mv.z), 2.0, 68.0);
+    gl_PointSize = clamp(aDat.x * uScale / max(0.5, -mv.z), 2.2, 74.0);
 
     float slot = floor(uTime * ${BLINK_SPEED.toFixed(1)} * (0.7 + aDat.z) + aDat.z * 50.0);
     float on = step(0.45, hash(slot * 13.1 + aDat.z * 91.7));
     float rim = step(0.5, aDat.w);
-    float blink = mix(0.08 + 0.88 * on, 0.92 + 0.14 * sin(uTime * 3.0 + aDat.z * 20.0), rim);
-    float meadowDim = aDat.w < -0.5 ? 0.58 : 1.0;
+    float blink = mix(0.08 + 0.9 * on, 0.94 + 0.14 * sin(uTime * 3.0 + aDat.z * 20.0), rim);
+    float meadowDim = aDat.w < -0.5 ? 0.62 : 1.0;
 
     vB = blink * meadowDim * uGardenGlow;
     vCol = color;
@@ -238,45 +240,38 @@ const PHOTO_PARTICLE_VERTEX_SHADER = /* glsl */ `
   varying float vAlpha;
 
   void main() {
-    // 1. Resting meadow position
     vec3 restPos = position;
 
-    // 2. Swirling lifted cloud position above the heart
     float swirlAngle = aDat.w * 6.2831 + uTime * (0.45 + aDat.z * 0.4);
-    float swirlR = 1.4 + aDat.z * 4.4;
+    float swirlR = 1.6 + aDat.z * 5.2;
     vec3 swirlPos = vec3(
       cos(swirlAngle) * swirlR,
-      2.2 + aDat.z * 3.8 + sin(uTime * 1.4 + aDat.w * 8.0) * 0.45,
+      1.8 + aDat.z * 4.2 + sin(uTime * 1.4 + aDat.w * 8.0) * 0.5,
       sin(swirlAngle) * swirlR * 0.85
     );
 
     float liftEased = smoothstep(aDat.z * 0.25, aDat.z * 0.25 + 0.75, uLift);
     vec3 cloudPos = mix(restPos, swirlPos, liftEased);
 
-    // 3. Assemble smoothly from swirling cloud into exact photograph targets
     float formW = smoothstep(aDat.z * 0.36, aDat.z * 0.36 + 0.64, uAssemble);
     float formEased = formW * formW * (3.0 - 2.0 * formW);
 
-    // Mid-flight turbulence fades cleanly to 0 as particles lock onto photo pixels
     float midFlight = sin(formEased * 3.14159265);
     vec3 arcOffset = vec3(
-      sin(aDat.w * 12.0 + uTime * 1.8) * 1.1,
-      midFlight * 1.35,
-      cos(aDat.w * 9.0 - uTime * 1.5) * 1.2
+      sin(aDat.w * 12.0 + uTime * 1.8) * 1.25,
+      midFlight * 1.4,
+      cos(aDat.w * 9.0 - uTime * 1.5) * 1.3
     ) * midFlight;
 
     vec3 finalPos = mix(cloudPos, aTarget, formEased) + arcOffset;
-
-    // Gentle living wave depth while photo is formed
-    finalPos.z += sin(aTarget.x * 1.1 - uTime * 1.6) * 0.08 * formEased;
+    finalPos.z += sin(aTarget.x * 1.0 - uTime * 1.5) * 0.09 * formEased;
 
     vec4 mv = modelViewMatrix * vec4(finalPos, 1.0);
     gl_Position = projectionMatrix * mv;
 
-    float ptSize = mix(0.24 + aDat.z * 0.14, aDat.x, formEased);
-    gl_PointSize = clamp(ptSize * uScale / max(0.5, -mv.z), 2.5, 42.0);
+    float ptSize = mix(0.26 + aDat.z * 0.14, aDat.x, formEased);
+    gl_PointSize = clamp(ptSize * uScale / max(0.5, -mv.z), 2.5, 44.0);
 
-    // Blend flower meadow colors cleanly into crisp photo RGB as assembly completes
     vCol = mix(aGardenColor, aPhotoColor, smoothstep(0.3, 0.95, formEased));
     vCell = vec2(mod(aDat.y, 2.0), floor(aDat.y / 2.0));
     vAlpha = uOpacity * clamp(liftEased * 0.95 + formEased, 0.0, 1.0);
@@ -294,7 +289,7 @@ const PHOTO_PARTICLE_FRAGMENT_SHADER = /* glsl */ `
     vec4 t = texture2D(uTex, uv);
     float a = t.a * vAlpha;
     if (a < 0.04) discard;
-    gl_FragColor = vec4(vCol * (0.88 + 0.18 * t.rgb), a);
+    gl_FragColor = vec4(vCol * (0.9 + 0.16 * t.rgb), a);
   }
 `;
 
@@ -304,6 +299,7 @@ export function FloatingFlowerGarden3D({
   paused,
   onActivePhotoIndexChange,
   onAllPhotosViewed,
+  onUserInteract,
 }: FloatingFlowerGarden3DProps) {
   const { camera, size, gl, pointer } = useThree();
   const isCompact = size.width < 768;
@@ -314,6 +310,7 @@ export function FloatingFlowerGarden3D({
   const moonRef = useRef<THREE.Group>(null);
   const butterflyRefs = useRef<Array<THREE.Sprite | null>>([]);
   const petalPointsRef = useRef<THREE.Points>(null);
+  const orbitControlsRef = useRef<OrbitControlsImpl | null>(null);
 
   const sampleCacheRef = useRef<Map<string, SampledPhotoData>>(new Map());
   const loadedFlagsRef = useRef<Set<string>>(new Set());
@@ -322,6 +319,8 @@ export function FloatingFlowerGarden3D({
   onPhotoChangeRef.current = onActivePhotoIndexChange;
   const onAllViewedRef = useRef(onAllPhotosViewed);
   onAllViewedRef.current = onAllPhotosViewed;
+  const onUserInteractRef = useRef(onUserInteract);
+  onUserInteractRef.current = onUserInteract;
 
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
@@ -335,31 +334,31 @@ export function FloatingFlowerGarden3D({
     camRadius: 1.5,
     camHeight: 28,
     camLookY: 0.4,
-    photoViewBlend: 0, // 0 = spiral orbit cam, 1 = facing photo cam
-    camSpinOffset: 0,  // gentle rotation between photo transitions
-    cycleStarted: false,
+    photoViewBlend: 0,
+    camSpinOffset: 0,
   });
 
+  const [controlsEnabled, setControlsEnabled] = useState(false);
   const [finishedNatural, setFinishedNatural] = useState(false);
+  const userDraggingRef = useRef(false);
 
   const timelineRef = useRef<gsap.core.Timeline | null>(null);
   const photoCycleTimerRef = useRef<number | null>(null);
   const introDoneRef = useRef(false);
   const lookSmoothRef = useRef({ x: 0, y: 0 });
 
-  const photoParticleCount = isCompact ? 3800 : 7200;
+  const photoParticleCount = isCompact ? 5400 : 11200;
 
-  // Textures + geometries built once & disposed cleanly on unmount
   const sceneAssets = useMemo(() => {
     const flowerTex = createFlowerAtlasTexture();
     const butterflyTex = createButterflyTexture();
 
-    // Stars dome
-    const starCount = isCompact ? 1400 : 2400;
+    // Full 360° upper sky stars dome
+    const starCount = isCompact ? 1800 : 3200;
     const starArr = new Float32Array(starCount * 3);
     for (let i = 0; i < starCount; i++) {
-      const v = new THREE.Vector3().randomDirection().multiplyScalar(85);
-      v.y = Math.abs(v.y) + 4;
+      const v = new THREE.Vector3().randomDirection().multiplyScalar(92);
+      v.y = Math.abs(v.y) + 2.5;
       starArr[i * 3] = v.x;
       starArr[i * 3 + 1] = v.y;
       starArr[i * 3 + 2] = v.z;
@@ -367,10 +366,9 @@ export function FloatingFlowerGarden3D({
     const starGeo = new THREE.BufferGeometry();
     starGeo.setAttribute("position", new THREE.BufferAttribute(starArr, 3));
 
-    // Heart flower garden geometry (border + inner heart + surrounding meadow)
-    const borderCount = 420;
-    const innerCount = isCompact ? 1800 : 3400;
-    const meadowCount = isCompact ? 1200 : 2400;
+    const borderCount = 520;
+    const innerCount = isCompact ? 2200 : 4200;
+    const meadowCount = isCompact ? 1800 : 3600;
 
     const rimPts: Array<[number, number]> = [];
     for (let i = 0; i < 200; i++) {
@@ -405,11 +403,11 @@ export function FloatingFlowerGarden3D({
       const [hx, hz] = heartXY((i / borderCount) * Math.PI * 2);
       const s = HEART_SIZE / 16;
       pushFlower(
-        hx * s + (Math.random() - 0.5) * 0.22,
+        hx * s + (Math.random() - 0.5) * 0.24,
         0.3,
-        hz * s + (Math.random() - 0.5) * 0.22,
+        hz * s + (Math.random() - 0.5) * 0.24,
         "#ffffff",
-        0.52,
+        0.55,
         1
       );
     }
@@ -421,10 +419,10 @@ export function FloatingFlowerGarden3D({
       if (!inHeart(x, z)) continue;
       pushFlower(
         x,
-        0.15 + Math.random() * 0.3,
+        0.15 + Math.random() * 0.32,
         z,
         FLOWER_COLORS[placedInner % FLOWER_COLORS.length],
-        0.32 + Math.random() * 0.22,
+        0.34 + Math.random() * 0.24,
         0
       );
       placedInner++;
@@ -433,16 +431,16 @@ export function FloatingFlowerGarden3D({
     let placedMeadow = 0;
     while (placedMeadow < meadowCount) {
       const a = Math.random() * Math.PI * 2;
-      const r = HEART_SIZE * 1.28 + Math.random() * 20;
+      const r = HEART_SIZE * 1.25 + Math.random() * 28;
       const x = Math.cos(a) * r;
       const z = Math.sin(a) * r;
       if (inHeart(x, z)) continue;
       pushFlower(
         x,
-        0.15 + Math.random() * 0.2,
+        0.14 + Math.random() * 0.22,
         z,
         FLOWER_COLORS[placedMeadow % FLOWER_COLORS.length],
-        0.3 + Math.random() * 0.16,
+        0.32 + Math.random() * 0.18,
         -1
       );
       placedMeadow++;
@@ -453,31 +451,29 @@ export function FloatingFlowerGarden3D({
     gardenGeo.setAttribute("color", new THREE.Float32BufferAttribute(gCol, 3));
     gardenGeo.setAttribute("aDat", new THREE.Float32BufferAttribute(gDat, 4));
 
-    // Butterflies
-    const butterflyCount = isCompact ? 34 : 60;
+    const butterflyCount = isCompact ? 38 : 70;
     const butterflies = Array.from({ length: butterflyCount }, (_, i) => ({
-      r: 1.0 + Math.random() * HEART_SIZE,
+      r: 1.0 + Math.random() * HEART_SIZE * 1.05,
       a: Math.random() * Math.PI * 2,
-      h: 1.3 + Math.random() * 1.5,
+      h: 1.3 + Math.random() * 1.7,
       sp: (i % 2 === 0 ? 1 : -1) * (0.2 + Math.random() * 0.38),
       flapFreq: 11 + Math.random() * 7,
       color: FLOWER_COLORS[i % FLOWER_COLORS.length],
     }));
 
-    // Floating night petals
-    const floatPetalCount = 160;
+    // Floating 3D blossom petals across foreground, midground & background
+    const floatPetalCount = 280;
     const floatPos = new Float32Array(floatPetalCount * 3);
     const floatSeed = new Float32Array(floatPetalCount);
     for (let i = 0; i < floatPetalCount; i++) {
-      floatPos[i * 3] = (Math.random() - 0.5) * 18;
-      floatPos[i * 3 + 1] = Math.random() * 8;
-      floatPos[i * 3 + 2] = (Math.random() - 0.5) * 18;
+      floatPos[i * 3] = (Math.random() - 0.5) * 26;
+      floatPos[i * 3 + 1] = Math.random() * 10;
+      floatPos[i * 3 + 2] = (Math.random() - 0.5) * 24;
       floatSeed[i] = Math.random() * 6.28;
     }
     const floatPetalGeo = new THREE.BufferGeometry();
     floatPetalGeo.setAttribute("position", new THREE.BufferAttribute(floatPos, 3));
 
-    // Reusable Photo Particle BufferGeometry (assembled into each uploaded photograph)
     const pStart = new Float32Array(photoParticleCount * 3);
     const pTarget = new Float32Array(photoParticleCount * 3);
     const pPhotoCol = new Float32Array(photoParticleCount * 3);
@@ -491,9 +487,8 @@ export function FloatingFlowerGarden3D({
       pStart[i * 3 + 1] = 0.25 + Math.random() * 0.25;
       pStart[i * 3 + 2] = Math.sin(a) * r;
 
-      // Default fallback gentle heart swirl target before image finishes decoding
       pTarget[i * 3] = pStart[i * 3];
-      pTarget[i * 3 + 1] = 3.9 + (Math.random() - 0.5) * 3.0;
+      pTarget[i * 3 + 1] = 3.55 + (Math.random() - 0.5) * 3.0;
       pTarget[i * 3 + 2] = 0;
 
       colorTmp.set(FLOWER_COLORS[i % FLOWER_COLORS.length]);
@@ -505,7 +500,7 @@ export function FloatingFlowerGarden3D({
       pPhotoCol[i * 3 + 1] = colorTmp.g;
       pPhotoCol[i * 3 + 2] = colorTmp.b;
 
-      pDat[i * 4] = 0.145 + Math.random() * 0.055;
+      pDat[i * 4] = 0.132 + Math.random() * 0.048;
       pDat[i * 4 + 1] = Math.floor(Math.random() * 4);
       pDat[i * 4 + 2] = Math.random();
       pDat[i * 4 + 3] = Math.random();
@@ -544,7 +539,6 @@ export function FloatingFlowerGarden3D({
     };
   }, [sceneAssets]);
 
-  // Apply cached target & color arrays into GPU BufferAttributes
   const applyPhotoToBuffers = (photoUrl: string) => {
     const cached = sampleCacheRef.current.get(photoUrl);
     const geo = photoGeoRef.current;
@@ -559,7 +553,6 @@ export function FloatingFlowerGarden3D({
     return true;
   };
 
-  // Preload and pixel-sample all uploaded photos in upload order
   useEffect(() => {
     let active = true;
     photos.forEach((p, idx) => {
@@ -582,7 +575,7 @@ export function FloatingFlowerGarden3D({
     };
   }, [photos, photoParticleCount, activePhotoIndex]);
 
-  // Stages 1-6 Initial Hyperframe Timeline: Spiral 360° Descent -> Garden Illumination -> Lift-off -> Zoom -> First Photo Formation
+  // Initial Hyperframe Sequence: Spiral 360° Descent -> Garden Illumination -> Lift-off -> Frame both Heart Garden & First Photo
   useEffect(() => {
     const prefersReduced =
       typeof window !== "undefined" &&
@@ -590,6 +583,8 @@ export function FloatingFlowerGarden3D({
 
     if (timelineRef.current) timelineRef.current.kill();
     introDoneRef.current = false;
+    setFinishedNatural(false);
+    setControlsEnabled(false);
 
     const st = seqState.current;
 
@@ -597,9 +592,9 @@ export function FloatingFlowerGarden3D({
       gsap.set(st, {
         gardenGlow: 1,
         camOrbit: 0,
-        camRadius: 11.4,
-        camHeight: 3.9,
-        camLookY: 3.9,
+        camRadius: 10.6,
+        camHeight: 4.35,
+        camLookY: 2.55,
         photoViewBlend: 1,
         lift: photos.length > 0 ? 1 : 0,
         assemble: photos.length > 0 ? 1 : 0,
@@ -607,6 +602,7 @@ export function FloatingFlowerGarden3D({
       });
       if (photos[0]) applyPhotoToBuffers(photos[0].url);
       introDoneRef.current = true;
+      setControlsEnabled(true);
       return;
     }
 
@@ -618,13 +614,12 @@ export function FloatingFlowerGarden3D({
       camOrbit: -Math.PI * 2,
       camRadius: 1.5,
       camHeight: 28,
-      camLookY: 0.4,
+      camLookY: 0.5,
       photoViewBlend: 0,
       camSpinOffset: 0,
     });
 
     const tl = gsap.timeline();
-    // Stage 1-3: Illuminate flower heart garden & spiral down full 360° from starry night sky
     tl.to(
       st,
       {
@@ -637,8 +632,8 @@ export function FloatingFlowerGarden3D({
       st,
       {
         camOrbit: 0,
-        camRadius: 10.2,
-        camHeight: 1.9,
+        camRadius: 10.6,
+        camHeight: 2.2,
         duration: 6.2,
         ease: "power2.inOut",
       },
@@ -653,7 +648,6 @@ export function FloatingFlowerGarden3D({
         undefined,
         5.5
       )
-        // Stage 4-5: Flowers lift into floating swirl & camera dollies smoothly to face formation
         .to(
           st,
           {
@@ -668,23 +662,23 @@ export function FloatingFlowerGarden3D({
           st,
           {
             photoViewBlend: 1,
-            camRadius: 11.4,
-            camHeight: 3.9,
-            camLookY: 3.9,
+            camRadius: 10.6,
+            camHeight: 4.35,
+            camLookY: 2.55,
             duration: 2.4,
             ease: "power3.inOut",
           },
           6.2
         )
-        // Stage 6: Assemble swirling petals into first photograph
         .to(
           st,
           {
             assemble: 1,
-            duration: 2.6,
+            duration: 2.5,
             ease: "power3.out",
             onComplete: () => {
               introDoneRef.current = true;
+              setControlsEnabled(true);
             },
           },
           7.6
@@ -693,6 +687,7 @@ export function FloatingFlowerGarden3D({
       tl.call(
         () => {
           introDoneRef.current = true;
+          setControlsEnabled(true);
         },
         undefined,
         6.2
@@ -703,11 +698,10 @@ export function FloatingFlowerGarden3D({
     return () => {
       tl.kill();
     };
-    // Run once on entering flower_garden
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Stages 8-10: Dissolve -> Camera Out & Rotate -> Swirl Next Photo Formation whenever activePhotoIndex changes
+  // Dissolve -> Orbit & Dolly Out -> Form Next Photo
   const prevPhotoIdxRef = useRef(activePhotoIndex);
   useEffect(() => {
     if (photos.length === 0) return;
@@ -723,7 +717,6 @@ export function FloatingFlowerGarden3D({
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     if (timelineRef.current) timelineRef.current.kill();
-    setFinishedNatural(false);
 
     if (prefersReduced) {
       applyPhotoToBuffers(targetPhoto.url);
@@ -731,13 +724,17 @@ export function FloatingFlowerGarden3D({
       return;
     }
 
-    // Dissolve current photo into swirling flowers -> dolly out & rotate -> assemble next photo
-    const nextTl = gsap.timeline();
+    setControlsEnabled(false);
+    const nextTl = gsap.timeline({
+      onComplete: () => {
+        setControlsEnabled(true);
+      },
+    });
     nextTl
       .to(st, {
         assemble: 0,
-        camRadius: 13.0,
-        camSpinOffset: 0.34,
+        camRadius: 12.6,
+        camSpinOffset: 0.42,
         duration: 1.45,
         ease: "power2.in",
       })
@@ -745,7 +742,9 @@ export function FloatingFlowerGarden3D({
         applyPhotoToBuffers(targetPhoto.url);
       })
       .to(st, {
-        camRadius: 11.4,
+        camRadius: 10.6,
+        camHeight: 4.35,
+        camLookY: 2.55,
         camSpinOffset: 0,
         assemble: 1,
         lift: 1,
@@ -758,7 +757,7 @@ export function FloatingFlowerGarden3D({
     timelineRef.current = nextTl;
   }, [activePhotoIndex, photos]);
 
-  // Continuous automatic photo advancement; finishes naturally after last uploaded photograph
+  // Continuous auto-advance; finishes naturally back into heart garden after last photograph
   useEffect(() => {
     if (photos.length === 0 || paused) {
       if (photoCycleTimerRef.current !== null) {
@@ -769,7 +768,7 @@ export function FloatingFlowerGarden3D({
     }
 
     const timer = window.setInterval(() => {
-      if (!introDoneRef.current || pausedRef.current) return;
+      if (!introDoneRef.current || pausedRef.current || userDraggingRef.current) return;
       const isLast = prevPhotoIdxRef.current >= photos.length - 1;
       if (isLast) {
         if (!finishedNatural) {
@@ -777,9 +776,22 @@ export function FloatingFlowerGarden3D({
           onAllViewedRef.current?.();
           const st = seqState.current;
           if (timelineRef.current) timelineRef.current.kill();
-          timelineRef.current = gsap.timeline()
+          timelineRef.current = gsap
+            .timeline()
             .to(st, { assemble: 0, duration: 1.8, ease: "power2.inOut" })
-            .to(st, { lift: 0, photoOpacity: 0, camRadius: 10.6, camHeight: 2.6, camLookY: 0.4, duration: 2.2, ease: "power2.inOut" }, 0.8);
+            .to(
+              st,
+              {
+                lift: 0,
+                photoOpacity: 0,
+                camRadius: 10.8,
+                camHeight: 2.8,
+                camLookY: 0.8,
+                duration: 2.2,
+                ease: "power2.inOut",
+              },
+              0.8
+            );
         }
         return;
       }
@@ -791,6 +803,14 @@ export function FloatingFlowerGarden3D({
       window.clearInterval(timer);
     };
   }, [photos.length, paused, finishedNatural]);
+
+  // Sync OrbitControls target cleanly whenever controls enable
+  useEffect(() => {
+    if (controlsEnabled && orbitControlsRef.current) {
+      orbitControlsRef.current.target.set(0, seqState.current.camLookY, 0);
+      orbitControlsRef.current.update();
+    }
+  }, [controlsEnabled]);
 
   const gardenUniforms = useMemo(
     () => ({
@@ -839,92 +859,119 @@ export function FloatingFlowerGarden3D({
       photoMatRef.current.uniforms.uOpacity.value = st.photoOpacity;
     }
 
-    // Hovering butterflies circling smoothly above heart garden
     sceneAssets.butterflies.forEach((b, i) => {
       const sprite = butterflyRefs.current[i];
       if (!sprite) return;
       const a = b.a + t * b.sp;
       sprite.position.set(
         Math.cos(a) * b.r,
-        b.h + Math.sin(t * 1.3 + b.a) * 0.25 + st.lift * 0.6,
+        b.h + Math.sin(t * 1.3 + b.a) * 0.28 + st.lift * 0.5,
         Math.sin(a) * b.r
       );
       const flap = 0.35 + 0.65 * Math.abs(Math.sin(t * b.flapFreq));
-      sprite.scale.set(0.36 * flap, 0.31, 1);
-      (sprite.material as THREE.SpriteMaterial).opacity = st.gardenGlow * 0.92;
+      sprite.scale.set(0.38 * flap, 0.32, 1);
+      (sprite.material as THREE.SpriteMaterial).opacity = st.gardenGlow * 0.94;
     });
 
-    // Floating night flower petals
     if (petalPointsRef.current) {
       const attr = sceneAssets.floatPetalGeo.getAttribute("position") as THREE.BufferAttribute;
       const arr = attr.array as Float32Array;
       for (let i = 0; i < sceneAssets.floatPetalCount; i++) {
         const s = sceneAssets.floatSeed[i];
-        arr[i * 3 + 1] = ((sceneAssets.floatPos[i * 3 + 1] + t * 0.24 + s) % 8.5) - 0.2;
-        arr[i * 3] = sceneAssets.floatPos[i * 3] + Math.sin(t * 0.55 + s) * 0.45;
+        arr[i * 3 + 1] = ((sceneAssets.floatPos[i * 3 + 1] + t * 0.28 + s) % 10.5) - 0.2;
+        arr[i * 3] = sceneAssets.floatPos[i * 3] + Math.sin(t * 0.55 + s) * 0.5;
       }
       attr.needsUpdate = true;
     }
 
-    // Moon faces camera subtly
     if (moonRef.current) {
       moonRef.current.lookAt(camera.position);
     }
 
-    // Genuine 3D Camera Motion: Spiral 360° Descent -> Dolly & Interactive Parallax Look
-    lookSmoothRef.current.x = THREE.MathUtils.lerp(lookSmoothRef.current.x, pointer.x, dt * 3.0);
-    lookSmoothRef.current.y = THREE.MathUtils.lerp(lookSmoothRef.current.y, pointer.y, dt * 3.0);
+    // Only programmatically position camera during automated spiral descent / transitions (hand off to OrbitControls once settled)
+    if (!controlsEnabled) {
+      lookSmoothRef.current.x = THREE.MathUtils.lerp(lookSmoothRef.current.x, pointer.x, dt * 3.0);
+      lookSmoothRef.current.y = THREE.MathUtils.lerp(lookSmoothRef.current.y, pointer.y, dt * 3.0);
 
-    const aspect = size.width / Math.max(1, size.height);
-    const distScale = aspect < 1 ? THREE.MathUtils.clamp(1.0 / Math.max(0.5, aspect), 1.0, 1.75) : 1.0;
+      const aspect = size.width / Math.max(1, size.height);
+      const distScale = aspect < 1 ? THREE.MathUtils.clamp(1.0 / Math.max(0.5, aspect), 1.0, 1.7) : 1.0;
 
-    const spiralX = Math.sin(st.camOrbit) * st.camRadius;
-    const spiralZ = Math.cos(st.camOrbit) * st.camRadius;
-    const spiralY = st.camHeight;
+      const spiralX = Math.sin(st.camOrbit) * st.camRadius;
+      const spiralZ = Math.cos(st.camOrbit) * st.camRadius;
+      const spiralY = st.camHeight;
 
-    const viewAngle = st.camSpinOffset + lookSmoothRef.current.x * 0.16;
-    const viewR = st.camRadius * distScale;
-    const viewX = Math.sin(viewAngle) * viewR + Math.sin(t * 0.25) * 0.22;
-    const viewZ = Math.cos(viewAngle) * viewR + Math.cos(t * 0.22) * 0.18;
-    const viewY = st.camHeight + lookSmoothRef.current.y * 0.28 + Math.sin(t * 0.35) * 0.08;
+      const viewAngle = st.camSpinOffset + lookSmoothRef.current.x * 0.14;
+      const viewR = st.camRadius * distScale;
+      const viewX = Math.sin(viewAngle) * viewR + Math.sin(t * 0.25) * 0.18;
+      const viewZ = Math.cos(viewAngle) * viewR + Math.cos(t * 0.22) * 0.14;
+      const viewY = st.camHeight + lookSmoothRef.current.y * 0.22;
 
-    const cx = THREE.MathUtils.lerp(spiralX, viewX, st.photoViewBlend);
-    const cy = THREE.MathUtils.lerp(spiralY, viewY, st.photoViewBlend);
-    const cz = THREE.MathUtils.lerp(spiralZ, viewZ, st.photoViewBlend);
+      const cx = THREE.MathUtils.lerp(spiralX, viewX, st.photoViewBlend);
+      const cy = THREE.MathUtils.lerp(spiralY, viewY, st.photoViewBlend);
+      const cz = THREE.MathUtils.lerp(spiralZ, viewZ, st.photoViewBlend);
 
-    camera.position.set(cx, cy, cz);
-    camera.lookAt(0, st.camLookY, 0);
+      camera.position.set(cx, cy, cz);
+      camera.lookAt(0, st.camLookY, 0);
+    }
   });
 
   return (
     <>
       <color attach="background" args={["#02030a"]} />
-      <fogExp2 attach="fog" args={["#02030a", 0.024]} />
+      <fogExp2 attach="fog" args={["#02030a", 0.021]} />
 
-      {/* Dark night ground */}
+      <OrbitControls
+        ref={orbitControlsRef}
+        enabled={controlsEnabled}
+        enableDamping
+        dampingFactor={0.055}
+        enablePan={false}
+        minDistance={5.5}
+        maxDistance={22}
+        minPolarAngle={0.22}
+        maxPolarAngle={Math.PI * 0.49}
+        rotateSpeed={0.68}
+        zoomSpeed={0.8}
+        onStart={() => {
+          userDraggingRef.current = true;
+          onUserInteractRef.current?.();
+        }}
+        onEnd={() => {
+          userDraggingRef.current = false;
+        }}
+      />
+
+      {/* Full-page dark night meadow floor */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]}>
-        <circleGeometry args={[58, 64]} />
+        <circleGeometry args={[72, 64]} />
         <meshBasicMaterial color="#030805" />
       </mesh>
 
-      {/* Starry night sky dome */}
+      {/* 360° starry night sky dome */}
       <points geometry={sceneAssets.starGeo}>
-        <pointsMaterial color="#ffffff" size={0.32} fog={false} transparent opacity={0.92} />
+        <pointsMaterial color="#ffffff" size={0.34} fog={false} transparent opacity={0.94} />
       </points>
 
-      {/* Moon */}
+      {/* Glowing Moon */}
       <group ref={moonRef} position={[22, 22, -62]}>
         <mesh>
-          <circleGeometry args={[3.4, 48]} />
+          <circleGeometry args={[3.6, 48]} />
           <meshBasicMaterial color="#fff6e0" fog={false} />
         </mesh>
         <mesh position={[0, 0, -0.2]}>
-          <circleGeometry args={[6.4, 48]} />
-          <meshBasicMaterial color="#fff2d0" transparent opacity={0.14} fog={false} blending={THREE.AdditiveBlending} depthWrite={false} />
+          <circleGeometry args={[7.2, 48]} />
+          <meshBasicMaterial
+            color="#fff2d0"
+            transparent
+            opacity={0.16}
+            fog={false}
+            blending={THREE.AdditiveBlending}
+            depthWrite={false}
+          />
         </mesh>
       </group>
 
-      {/* Blinking Heart-Shaped Flower Garden & White Border */}
+      {/* Blinking Heart Flower Garden & White Border */}
       <points geometry={sceneAssets.gardenGeo} frustumCulled={false}>
         <shaderMaterial
           ref={gardenMatRef}
@@ -938,19 +985,19 @@ export function FloatingFlowerGarden3D({
         />
       </points>
 
-      {/* Floating Ambient Petals */}
+      {/* 3D Floating Petals across Depth Layers */}
       <points ref={petalPointsRef} geometry={sceneAssets.floatPetalGeo}>
         <pointsMaterial
           color="#ffc6e8"
-          size={0.18}
+          size={0.2}
           transparent
-          opacity={0.55}
+          opacity={0.62}
           depthWrite={false}
           blending={THREE.AdditiveBlending}
         />
       </points>
 
-      {/* Hovering Additive-Glow Butterflies */}
+      {/* Hovering Butterflies */}
       {sceneAssets.butterflies.map((b, i) => (
         <sprite
           key={`butterfly-${i}`}
@@ -969,7 +1016,7 @@ export function FloatingFlowerGarden3D({
         </sprite>
       ))}
 
-      {/* GPU Flower Particles Forming Each Uploaded Photograph */}
+      {/* Sculpted 3D Flower Particles Assembling Into Each Uploaded Photograph */}
       <points geometry={sceneAssets.photoGeo} frustumCulled={false}>
         <shaderMaterial
           ref={photoMatRef}

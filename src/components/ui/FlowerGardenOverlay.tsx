@@ -72,6 +72,9 @@ export function FlowerGardenOverlay({
             {activePhoto.caption}
           </div>
         )}
+        <p className="text-[10px] tracking-[0.16em] uppercase text-white/45 select-none">
+          Drag to orbit 360° · Scroll to zoom
+        </p>
 
         <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2 rounded-full bg-[#0d0b1a]/72 px-3.5 py-2 text-xs text-white/90 backdrop-blur-xl border border-white/15 shadow-[0_12px_36px_rgba(0,0,0,0.45)]">
           {count > 0 && (

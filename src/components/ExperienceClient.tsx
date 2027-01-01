@@ -363,6 +363,7 @@ export function ExperienceClient() {
             setFlowerPaused(true);
             setFlowerWishOpen(true);
           }}
+          onFlowerUserInteract={() => setFlowerPaused(true)}
         />
       )}
 
