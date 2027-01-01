@@ -2202,84 +2202,25 @@ function SceneController({
     });
 
     if (prefersReduced) {
-      tl.to(c, { hnyAppear: 1, hnyForm: 1, duration: 0.8, ease: "power2.out" })
-        .to({}, { duration: 1.4 })
-        .to(c, { hnyDissolve: 1, sakuraProgress: 1, night: 1, journey: 1, hearts: 1, pandaReveal: 1, duration: 1.2 });
+      tl.to(c, { sakuraProgress: 1, night: 1, journey: 1, hearts: 1, pandaReveal: 1, duration: 0.9 });
       timelineRef.current = tl;
       return;
     }
 
-    const tc = ANIMATION_CONFIG.timeline;
-
-    // 1. Opening: #90D5FF sky + white HAPPY NEW YEAR word cloud -> formation -> smooth transition into Sakura Garden
-    tl.to(c, {
-      hnyAppear: 1,
-      duration: tc.hnyAppearDuration,
-      ease: "power2.out",
-      onStart: () => {
-        onPhaseLabel?.("");
-        void audioManager.setMusicStage("intro_ambient");
-        void audioManager.playSfx("floating_words");
-      },
-    })
-      .to(
-        c,
-        {
-          hnyForm: 1,
-          duration: tc.hnyFormDuration,
-          ease: "power3.inOut",
-          onStart: () => {
-            void audioManager.setMusicStage("new_year_formation");
-            void audioManager.playSfx("word_formation");
-          },
-          onComplete: () => {
-            void audioManager.playSfx("new_year_chime");
-          },
-        },
-        `+=${tc.hnyFormDelay}`
-      )
-      .to({}, { duration: tc.hnyHoldDuration })
-      // Smooth transition after New Year into Sunset -> Sakura Garden -> Twilight -> Moonlit Night & Red Panda
-      .to(c, {
-        hnyDissolve: 1,
-        duration: tc.hnyDissolveDuration,
-        ease: "power2.inOut",
-      })
-      .to(
-        c,
-        {
-          sakuraProgress: 0.52,
-          duration: 2.2,
-          ease: "sine.inOut",
-        },
-        "<+=0.3"
-      )
-      .to(
-        c,
-        {
-          sakuraProgress: 1.0,
-          journey: 1.0,
-          duration: 2.6,
-          ease: "sine.inOut",
-        },
-        ">-0.3"
-      )
-      .to(
-        c,
-        {
-          night: 1.0,
-          hearts: 1.0,
-          pandaReveal: 1.0,
-          duration: 2.2,
-          ease: "power2.inOut",
-          onStart: () => {
-            void audioManager.playSfx("panda_appearance");
-          },
-        },
-        "<+=0.6"
-      );
-
-    timelineRef.current = tl;
+    // Wait cleanly underneath the New Year ASCII Fireworks overlay, pre-warming the Sakura twilight scene
+    gsap.set(c, {
+      hnyAppear: 0,
+      hnyForm: 0,
+      hnyDissolve: 1,
+      sakuraProgress: 0.45,
+      night: 0.3,
+      journey: 0.4,
+      hearts: 0.4,
+      pandaReveal: 0,
+      pandaMood: 0.35,
+      pandaOffsetY: 0.78,
+      pandaScale: 0.82,
+    });
   };
 
   useEffect(() => {
@@ -2346,7 +2287,7 @@ function SceneController({
         pandaScale: 0.82,
         pandaMood: 0.35,
         finaleProgress: 0,
-        duration: ANIMATION_CONFIG.timeline.questionsFramingDuration,
+        duration: 2.1,
         ease: "power3.inOut",
       });
     } else if (stage === "final_surprise") {

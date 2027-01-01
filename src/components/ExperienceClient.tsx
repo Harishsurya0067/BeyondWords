@@ -12,6 +12,7 @@ import type {
   VisitorSessionPayload,
 } from "@/lib/types";
 import type { ExperienceStage, PandaReaction } from "./three/ExperienceCanvas";
+import { NewYearFireworksIntro } from "./three/NewYearFireworksIntro";
 import { FinaleOverlay, QuestionOverlay } from "./ui/QuestionOverlay";
 import { AudioControls } from "./audio/AudioControls";
 import { MusicWaveVisualizer } from "./audio/MusicWaveVisualizer";
@@ -275,6 +276,17 @@ export function ExperienceClient() {
 
       {/* Beat-Reactive Music Wave Visualizer (Bottom-Left) */}
       {mounted && <MusicWaveVisualizer />}
+
+      {/* Opening: Full-Screen ASCII Fireworks New Year 2027 */}
+      <AnimatePresence>
+        {mounted && stage === "intro" && (
+          <NewYearFireworksIntro
+            key={replaySignal}
+            skipSignal={skipSignal}
+            onComplete={handleIntroComplete}
+          />
+        )}
+      </AnimatePresence>
 
       {/* Subtle Skip affordance only during intro (keeps screen minimal & clutter-free) */}
       <AnimatePresence>
