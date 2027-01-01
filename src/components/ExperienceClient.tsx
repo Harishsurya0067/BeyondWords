@@ -46,6 +46,7 @@ export function ExperienceClient() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [pandaReaction, setPandaReaction] = useState<PandaReaction>("hopeful");
   const [viewedQuestionIds, setViewedQuestionIds] = useState<Set<string>>(() => new Set());
+  const [activeQuestionIndex, setActiveQuestionIndex] = useState(0);
   const [flowerPhotoIndex, setFlowerPhotoIndex] = useState(0);
   const [flowerPaused, setFlowerPaused] = useState(false);
   const [flowerWishOpen, setFlowerWishOpen] = useState(false);
@@ -118,6 +119,27 @@ export function ExperienceClient() {
         setPhotos(payload.photos || []);
         setIsCompleted(payload.session.isCompleted);
 
+        const initialAnsweredIds = new Set(payload.answers.map((a) => a.questionId));
+        let lastAnsweredIdx = -1;
+        payload.questions.forEach((q, idx) => {
+          if (initialAnsweredIds.has(q.id)) lastAnsweredIdx = idx;
+        });
+
+        const restoredViewed = new Set<string>();
+        if (lastAnsweredIdx >= 0) {
+          payload.questions.forEach((q, idx) => {
+            if (q.type === "VIEW_ONLY" && idx < lastAnsweredIdx) {
+              restoredViewed.add(q.id);
+            }
+          });
+          setViewedQuestionIds(restoredViewed);
+        }
+
+        const firstRemainingIdx = payload.questions.findIndex(
+          (q) => !initialAnsweredIds.has(q.id) && !restoredViewed.has(q.id)
+        );
+        setActiveQuestionIndex(firstRemainingIdx === -1 ? 0 : firstRemainingIdx);
+
         if (!payload.session.isCompleted && payload.answers.length > 0 && payload.questions.length > 0) {
           // Remember partial progress so once the New Year intro completes/is skipped, we resume cleanly
           setIsRestoredPartial(true);
@@ -146,11 +168,17 @@ export function ExperienceClient() {
 
   const currentQuestionIndex = useMemo(() => {
     if (questions.length === 0) return -1;
-    const idx = questions.findIndex(
-      (q) => !answeredQuestionIds.has(q.id) && !viewedQuestionIds.has(q.id)
-    );
-    return idx === -1 ? questions.length - 1 : idx;
-  }, [questions, answeredQuestionIds, viewedQuestionIds]);
+    return Math.min(Math.max(0, activeQuestionIndex), questions.length - 1);
+  }, [questions, activeQuestionIndex]);
+
+  const allQuestionsCompleted = useMemo(
+    () =>
+      questions.length > 0 &&
+      questions.every(
+        (q) => answeredQuestionIds.has(q.id) || viewedQuestionIds.has(q.id)
+      ),
+    [questions, answeredQuestionIds, viewedQuestionIds]
+  );
 
   const currentQuestion =
     currentQuestionIndex >= 0 && currentQuestionIndex < questions.length
@@ -237,13 +265,23 @@ export function ExperienceClient() {
 
       const nextAnsweredIds = new Set(answeredQuestionIds);
       nextAnsweredIds.add(savedAnswer.questionId);
-      const hasRemaining = questions.some(
+      const nextRemainingIdx = questions.findIndex(
+        (q, i) => i > currentQuestionIndex && !nextAnsweredIds.has(q.id) && !viewedQuestionIds.has(q.id)
+      );
+      const firstRemainingIdx = questions.findIndex(
         (q) => !nextAnsweredIds.has(q.id) && !viewedQuestionIds.has(q.id)
       );
 
-      if (updatedCompleted && !hasRemaining) {
+      if (nextRemainingIdx !== -1) {
+        setActiveQuestionIndex(nextRemainingIdx);
+      } else if (firstRemainingIdx !== -1) {
+        setActiveQuestionIndex(firstRemainingIdx);
+      } else if (currentQuestionIndex < questions.length - 1) {
+        setActiveQuestionIndex(currentQuestionIndex + 1);
+      }
+
+      if (updatedCompleted && firstRemainingIdx === -1) {
         setIsCompleted(true);
-        setStage("final_surprise");
       }
     } catch {
       setSubmitError("Network error while saving your answer. Please try again.");
@@ -259,13 +297,15 @@ export function ExperienceClient() {
     nextViewed.add(currentQuestion.id);
     setViewedQuestionIds(nextViewed);
 
-    const hasRemaining = questions.some(
-      (q) => !answeredQuestionIds.has(q.id) && !nextViewed.has(q.id)
-    );
-    if (!hasRemaining) {
-      setStage("final_surprise");
+    if (currentQuestionIndex < questions.length - 1) {
+      setActiveQuestionIndex(currentQuestionIndex + 1);
     }
   };
+
+  const handleFinishQuestions = useCallback(() => {
+    setIsCompleted(true);
+    setStage("final_surprise");
+  }, []);
 
   const handleReplay = () => {
     setSkipSignal(0);
@@ -292,6 +332,7 @@ export function ExperienceClient() {
         setPhotos(payload.photos || []);
         setIsCompleted(false);
         setIsRestoredPartial(false);
+        setActiveQuestionIndex(0);
         setFlowerPhotoIndex(0);
         setFlowerPaused(false);
         setViewedQuestionIds(new Set());
@@ -430,17 +471,20 @@ export function ExperienceClient() {
         )}
       </AnimatePresence>
 
-      {/* Question Stage (one question at a time, centered below red panda) */}
+      {/* Question Stage (one question at a time, centered below red panda, with exam-style Preview & Edit) */}
       <AnimatePresence>
         {stage === "questions" &&
           sessionLoaded &&
           !dbError &&
-          currentQuestion &&
-          !isCompleted && (
+          currentQuestion && (
             <QuestionOverlay
               question={currentQuestion}
+              questions={questions}
+              answers={answers}
+              viewedQuestionIds={viewedQuestionIds}
               currentIndex={currentQuestionIndex}
               totalQuestions={questions.length}
+              allCompleted={allQuestionsCompleted}
               submitting={submitting}
               errorMessage={submitError}
               onReactionChange={setPandaReaction}
@@ -451,6 +495,8 @@ export function ExperienceClient() {
                 handleSubmitAnswer({ textAnswer: text })
               }
               onViewOnlyNext={handleViewOnlyNext}
+              onNavigateQuestion={(idx) => setActiveQuestionIndex(idx)}
+              onFinishQuestions={handleFinishQuestions}
             />
           )}
       </AnimatePresence>
