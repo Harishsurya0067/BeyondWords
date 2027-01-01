@@ -11,7 +11,7 @@ interface EscapingNoButtonProps {
 }
 
 const TRIGGER_RADIUS = 128;
-const RESET_AFTER_MS = 20_000; // Returns cleanly to initial placement after 20 seconds and stays constant
+const RESET_AFTER_MS = 20_000 + 15 * 60_000; // 15 minutes 20 seconds before returning to initial placement and staying constant
 
 /**
  * Light-pink capsule NO button with a sad face inside.
