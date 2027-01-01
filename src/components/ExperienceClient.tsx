@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { AnimatePresence, motion } from "framer-motion";
-import { DatabaseZap, ArrowRight } from "lucide-react";
+import { DatabaseZap, ArrowRight, Laptop, Clock } from "lucide-react";
 import type {
   AnswerDTO,
   ClosingConfigDTO,
@@ -27,6 +27,11 @@ const ExperienceCanvas = dynamic(() => import("./three/ExperienceCanvas"), {
 
 export function ExperienceClient() {
   const [mounted, setMounted] = useState(false);
+  const [isUnsupportedDevice, setIsUnsupportedDevice] = useState(false);
+  const [isTimeOpen, setIsTimeOpen] = useState(false);
+  const [countdownText, setCountdownText] = useState("");
+  const [localTimeText, setLocalTimeText] = useState("");
+  const hasEnteredWindowRef = useRef(false);
 
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [questions, setQuestions] = useState<QuestionDTO[]>([]);
@@ -53,8 +58,63 @@ export function ExperienceClient() {
 
   const happyPulseRef = useRef(0);
 
-  // Attempt to start audio immediately when the website loads, and also unlock on first gesture if browser blocks autoplay
+  // Desktop/laptop-only check + 11:00 PM to 12:00 AM access window check
   useEffect(() => {
+    const checkDevice = () => {
+      const ua = navigator.userAgent || "";
+      const isMobileOrTablet =
+        /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua) ||
+        (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
+      const tooSmall = window.innerWidth < 1024;
+      setIsUnsupportedDevice(isMobileOrTablet || tooSmall);
+    };
+
+    const checkTimeWindow = () => {
+      const now = new Date();
+      const isElevenToMidnight = now.getHours() === 23;
+      if (isElevenToMidnight) {
+        hasEnteredWindowRef.current = true;
+      }
+      setIsTimeOpen(isElevenToMidnight || hasEnteredWindowRef.current);
+
+      setLocalTimeText(
+        now.toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+        })
+      );
+
+      if (!isElevenToMidnight && !hasEnteredWindowRef.current) {
+        const nextOpen = new Date(now);
+        nextOpen.setHours(23, 0, 0, 0);
+        const diffMs = Math.max(0, nextOpen.getTime() - now.getTime());
+        const totalSec = Math.floor(diffMs / 1000);
+        const hrs = Math.floor(totalSec / 3600);
+        const mins = Math.floor((totalSec % 3600) / 60);
+        const secs = totalSec % 60;
+        const pad = (n: number) => String(n).padStart(2, "0");
+        setCountdownText(`${pad(hrs)}:${pad(mins)}:${pad(secs)}`);
+      }
+    };
+
+    checkDevice();
+    checkTimeWindow();
+    setMounted(true);
+
+    window.addEventListener("resize", checkDevice);
+    const timer = window.setInterval(checkTimeWindow, 1000);
+    return () => {
+      window.removeEventListener("resize", checkDevice);
+      window.clearInterval(timer);
+    };
+  }, []);
+
+  const canAccessExperience = mounted && !isUnsupportedDevice && isTimeOpen;
+
+  // Attempt to start audio once allowed on desktop/laptop inside the 11 PM - 12 AM window
+  useEffect(() => {
+    if (!canAccessExperience) return;
     void audioManager.unlock();
     const handleFirstGesture = () => {
       void audioManager.unlock();
@@ -67,15 +127,11 @@ export function ExperienceClient() {
       window.removeEventListener("pointerdown", handleFirstGesture);
       window.removeEventListener("keydown", handleFirstGesture);
     };
-  }, []);
-
-  // Mount full responsive WebGL & Audio experience across desktop, laptop, tablet, and mobile
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  }, [canAccessExperience]);
 
   // Load or restore real PostgreSQL session via GET /api/session (supports ?fresh=1 to test from Q1)
   useEffect(() => {
+    if (!canAccessExperience) return;
     let active = true;
     async function loadSession() {
       try {
@@ -159,7 +215,7 @@ export function ExperienceClient() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [canAccessExperience]);
 
   const answeredQuestionIds = useMemo(
     () => new Set(answers.map((a) => a.questionId)),
@@ -383,8 +439,56 @@ export function ExperienceClient() {
         </>
       )}
 
+      {/* Desktop/Laptop Only Unsupported Device Screen */}
+      {mounted && isUnsupportedDevice && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center px-6">
+          <div className="sky-glass max-w-md w-full rounded-[28px] px-7 py-8 text-center">
+            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#ff4f97]/14 text-[#b81d60]">
+              <Laptop className="h-6 w-6" aria-hidden="true" />
+            </div>
+            <h1 className="font-display text-xl font-bold text-[#0b0e14]">
+              Desktop &amp; Laptop Only
+            </h1>
+            <p className="mt-2.5 text-sm leading-relaxed text-[#0b0e14]/75">
+              This interactive 3D experience is designed exclusively for desktop and laptop screens. Please open this link on a laptop or desktop browser.
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Time Window Gate: Open Daily Only From 11:00 PM to 12:00 AM */}
+      {mounted && !isUnsupportedDevice && !isTimeOpen && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center px-6">
+          <div className="sky-glass max-w-md w-full rounded-[28px] px-7 py-8 text-center">
+            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#ff4f97]/14 text-[#b81d60]">
+              <Clock className="h-6 w-6" aria-hidden="true" />
+            </div>
+            <span className="inline-flex items-center rounded-full bg-[#ff4f97]/12 px-3 py-1 text-[11px] font-semibold tracking-[0.16em] uppercase text-[#b81d60]">
+              11:00 PM – 12:00 AM
+            </span>
+            <h1 className="font-display mt-3 text-xl font-bold text-[#0b0e14]">
+              Opens Tonight at 11:00 PM
+            </h1>
+            <p className="mt-2 text-sm leading-relaxed text-[#0b0e14]/75">
+              Beyond Words can only be opened between <strong>11:00 PM</strong> and <strong>12:00 AM</strong>. This page will unlock automatically when it is time.
+            </p>
+            <div className="mt-5 rounded-2xl bg-white/70 border border-white px-4 py-3">
+              <p className="text-[11px] uppercase tracking-[0.14em] text-[#0b0e14]/55">
+                Opens in
+              </p>
+              <p className="font-mono mt-1 text-2xl font-bold tracking-wider text-[#0b0e14]">
+                {countdownText || "--:--:--"}
+              </p>
+              <p className="mt-1 text-[11px] text-[#0b0e14]/50">
+                Your time: {localTimeText}
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Seamless Full-Screen 3D WebGL World */}
-      {mounted && (
+      {canAccessExperience && (
         <ExperienceCanvas
           stage={stage}
           currentQuestionIndex={currentQuestionIndex}
@@ -409,11 +513,11 @@ export function ExperienceClient() {
       )}
 
       {/* Minimal Floating Top-Right Audio Control & Enable Sound */}
-      {mounted && <AudioControls />}
+      {canAccessExperience && <AudioControls />}
 
       {/* Opening: Full-Screen ASCII Fireworks New Year 2027 */}
       <AnimatePresence>
-        {mounted && stage === "intro" && (
+        {canAccessExperience && stage === "intro" && (
           <NewYearFireworksIntro
             key={replaySignal}
             skipSignal={skipSignal}
@@ -424,7 +528,7 @@ export function ExperienceClient() {
 
       {/* Subtle Skip affordance during intro and 360° 3D reveal orbit (keeps screen minimal & clutter-free) */}
       <AnimatePresence>
-        {(stage === "intro" || stage === "garden_orbit") && (
+        {canAccessExperience && (stage === "intro" || stage === "garden_orbit") && (
           <motion.button
             type="button"
             initial={{ opacity: 0 }}
@@ -443,7 +547,7 @@ export function ExperienceClient() {
 
       {/* Database Unavailable Honest Notice (never fakes backend saves!) */}
       <AnimatePresence>
-        {sessionLoaded && dbError && stage !== "intro" && (
+        {canAccessExperience && sessionLoaded && dbError && stage !== "intro" && (
           <motion.div
             initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
@@ -473,7 +577,8 @@ export function ExperienceClient() {
 
       {/* Question Stage (one question at a time, centered below red panda, with exam-style Preview & Edit) */}
       <AnimatePresence>
-        {stage === "questions" &&
+        {canAccessExperience &&
+          stage === "questions" &&
           sessionLoaded &&
           !dbError &&
           currentQuestion && (
@@ -503,7 +608,7 @@ export function ExperienceClient() {
 
       {/* 3D Floating Flower Garden Final Photo Experience */}
       <AnimatePresence>
-        {stage === "flower_garden" && closing && (
+        {canAccessExperience && stage === "flower_garden" && closing && (
           <FlowerGardenOverlay
             photos={photos}
             activePhotoIndex={flowerPhotoIndex}
