@@ -6,7 +6,9 @@ import { Environment, Lightformer, ContactShadows } from "@react-three/drei";
 import * as THREE from "three";
 import gsap from "gsap";
 import { audioManager } from "@/lib/audio/AudioManager";
+import type { PhotoDTO } from "@/lib/types";
 import { Atmosphere, FloatingHearts } from "./Atmosphere";
+import { FloatingFlowerGarden3D } from "./FloatingFlowerGarden3D";
 
 // ==================== ANIMATION CONFIG ====================
 
@@ -96,7 +98,7 @@ export const ANIMATION_CONFIG = {
   },
 } as const;
 
-export type ExperienceStage = "intro" | "garden_orbit" | "questions" | "final_surprise";
+export type ExperienceStage = "intro" | "garden_orbit" | "questions" | "final_surprise" | "flower_garden";
 export type PandaReaction = "hopeful" | "happy" | "sad" | "listening" | "warm";
 
 export interface ChoreographyState {
@@ -134,6 +136,12 @@ interface ExperienceCanvasProps {
   replaySignal: number;
   onIntroComplete: () => void;
   onOrbitComplete?: () => void;
+  onSorryFinaleComplete?: () => void;
+  photos?: PhotoDTO[];
+  flowerPhotoIndex?: number;
+  flowerPaused?: boolean;
+  onFlowerPhotoIndexChange?: (idx: number) => void;
+  onAllFlowerPhotosViewed?: () => void;
   onPhaseLabel?: (label: string) => void;
 }
 
@@ -2352,6 +2360,12 @@ function SceneController({
   happyPulseRef,
   replaySignal,
   onOrbitComplete,
+  onSorryFinaleComplete,
+  photos = [],
+  flowerPhotoIndex = 0,
+  flowerPaused = false,
+  onFlowerPhotoIndexChange,
+  onAllFlowerPhotosViewed,
 }: ExperienceCanvasProps) {
   const choreography = useRef<ChoreographyState>({
     hnyAppear: 0,
@@ -2381,6 +2395,8 @@ function SceneController({
   const timelineRef = useRef<gsap.core.Timeline | null>(null);
   const onOrbitCompleteRef = useRef(onOrbitComplete);
   onOrbitCompleteRef.current = onOrbitComplete;
+  const onSorryFinaleCompleteRef = useRef(onSorryFinaleComplete);
+  onSorryFinaleCompleteRef.current = onSorryFinaleComplete;
 
   const prepareIntroBackdrop = () => {
     if (timelineRef.current) timelineRef.current.kill();
@@ -2565,29 +2581,31 @@ function SceneController({
       if (prefersReduced) {
         void audioManager.setMusicStage("final_surprise");
         void audioManager.playSfx("final_effect");
-        gsap.set(c, {
+        gsap.to(c, {
           hnyDissolve: 1,
           sakuraProgress: 1,
           night: 1,
           journey: 1,
           hearts: 1,
           sorryAppear: 0,
-          sorryTextForm: 0,
-          sorryTextDisperse: 0,
-          sorryForm: 0,
-          sorryTint: 0,
-          sorryAbsorb: 0,
-          pandaReveal: 0,
+          pandaReveal: 1,
           pandaOffsetY: 0.44,
           pandaScale: 0.98,
           pandaMood: 0.85,
-          finaleProgress: 1,
+          duration: 0.9,
+          onComplete: () => {
+            onSorryFinaleCompleteRef.current?.();
+          },
         });
         return;
       }
 
-      // First show ONLY the Red Panda holding SORRY centered in the Sakura garden (no SORRY rain); then fade panda out for the fullscreen photo/closing showcase
-      const finaleTl = gsap.timeline();
+      // First show the Red Panda holding SORRY centered in the Sakura garden; once complete, transition seamlessly into the 3D Floating Flower Garden
+      const finaleTl = gsap.timeline({
+        onComplete: () => {
+          onSorryFinaleCompleteRef.current?.();
+        },
+      });
       finaleTl
         .to(c, {
           hnyDissolve: 1,
@@ -2612,12 +2630,12 @@ function SceneController({
             void audioManager.playSfx("sorry_transition");
           },
         })
-        // Hold the panda clearly displaying SORRY before fading out for fullscreen photos
+        // Hold the panda clearly displaying SORRY before entering the 3D Floating Flower Garden
         .to({}, { duration: 3.4 })
         .to(c, {
           pandaReveal: 0,
           finaleProgress: 1,
-          duration: 1.1,
+          duration: 1.0,
           ease: "power2.inOut",
           onStart: () => {
             void audioManager.setMusicStage("final_surprise");
@@ -2628,6 +2646,18 @@ function SceneController({
       timelineRef.current = finaleTl;
     }
   }, [stage, currentQuestionIndex]);
+
+  if (stage === "flower_garden") {
+    return (
+      <FloatingFlowerGarden3D
+        photos={photos}
+        activePhotoIndex={flowerPhotoIndex}
+        paused={flowerPaused}
+        onActivePhotoIndexChange={onFlowerPhotoIndexChange ?? (() => {})}
+        onAllPhotosViewed={onAllFlowerPhotosViewed}
+      />
+    );
+  }
 
   return (
     <>
@@ -2681,7 +2711,7 @@ export default function ExperienceCanvas(props: ExperienceCanvasProps) {
       <Canvas
         shadows
         dpr={[1, 2]}
-        camera={{ position: [0, 0.18, 7.6], fov: 40, near: 0.1, far: 60 }}
+        camera={{ position: [0, 0.18, 7.6], fov: 40, near: 0.1, far: 220 }}
         gl={{
           antialias: true,
           alpha: true,

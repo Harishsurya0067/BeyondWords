@@ -13,7 +13,8 @@ import type {
 } from "@/lib/types";
 import type { ExperienceStage, PandaReaction } from "./three/ExperienceCanvas";
 import { NewYearFireworksIntro } from "./three/NewYearFireworksIntro";
-import { FinaleOverlay, QuestionOverlay } from "./ui/QuestionOverlay";
+import { QuestionOverlay } from "./ui/QuestionOverlay";
+import { FlowerGardenOverlay } from "./ui/FlowerGardenOverlay";
 import { AudioControls } from "./audio/AudioControls";
 import { audioManager } from "@/lib/audio/AudioManager";
 
@@ -45,6 +46,9 @@ export function ExperienceClient() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [pandaReaction, setPandaReaction] = useState<PandaReaction>("hopeful");
   const [viewedQuestionIds, setViewedQuestionIds] = useState<Set<string>>(() => new Set());
+  const [flowerPhotoIndex, setFlowerPhotoIndex] = useState(0);
+  const [flowerPaused, setFlowerPaused] = useState(false);
+  const [flowerWishOpen, setFlowerWishOpen] = useState(false);
 
   const happyPulseRef = useRef(0);
 
@@ -155,11 +159,20 @@ export function ExperienceClient() {
 
   const handleOrbitComplete = useCallback(() => {
     if (isCompleted) {
+      setFlowerPhotoIndex(0);
+      setFlowerPaused(false);
       setStage("final_surprise");
     } else {
       setStage("questions");
     }
   }, [isCompleted]);
+
+  const handleSorryFinaleComplete = useCallback(() => {
+    setFlowerPhotoIndex(0);
+    setFlowerPaused(false);
+    setFlowerWishOpen(false);
+    setStage("flower_garden");
+  }, []);
 
   const handleIntroComplete = useCallback(
     (skipped?: boolean) => {
@@ -256,6 +269,8 @@ export function ExperienceClient() {
 
   const handleReplay = () => {
     setSkipSignal(0);
+    setFlowerPhotoIndex(0);
+    setFlowerPaused(false);
     setViewedQuestionIds(new Set());
     setStage("intro");
     setReplaySignal((n) => n + 1);
@@ -277,6 +292,8 @@ export function ExperienceClient() {
         setPhotos(payload.photos || []);
         setIsCompleted(false);
         setIsRestoredPartial(false);
+        setFlowerPhotoIndex(0);
+        setFlowerPaused(false);
         setViewedQuestionIds(new Set());
         setSkipSignal(0);
         setStage("intro");
@@ -289,32 +306,41 @@ export function ExperienceClient() {
   };
 
   return (
-    <main className="relative w-full h-[100dvh] overflow-hidden bg-[#90D5FF]">
-      {/* Dreamy Sky Atmospheric Layers (subtle blue depth, soft light rays, delicate cloud mist) */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-[1]"
-        style={{
-          background:
-            "radial-gradient(ellipse 85% 65% at 50% 42%, rgba(232, 247, 255, 0.34) 0%, rgba(168, 224, 255, 0.16) 45%, rgba(116, 194, 248, 0.22) 100%)",
-        }}
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-[2] opacity-55"
-        style={{
-          background:
-            "conic-gradient(from 195deg at 50% 18%, transparent 0deg, rgba(255, 255, 255, 0.18) 18deg, transparent 42deg, rgba(218, 244, 255, 0.15) 68deg, transparent 96deg, rgba(255, 255, 255, 0.14) 132deg, transparent 175deg)",
-        }}
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-0 h-[42vh] z-[2]"
-        style={{
-          background:
-            "radial-gradient(ellipse 70% 80% at 22% 18%, rgba(255, 255, 255, 0.14) 0%, transparent 70%), radial-gradient(ellipse 65% 75% at 78% 24%, rgba(235, 249, 255, 0.14) 0%, transparent 70%)",
-        }}
-      />
+    <main
+      className={[
+        "relative w-full h-[100dvh] overflow-hidden transition-colors duration-1000",
+        stage === "flower_garden" ? "bg-[#02030a]" : "bg-[#90D5FF]",
+      ].join(" ")}
+    >
+      {/* Dreamy Sky Atmospheric Layers (hidden during dark starry Flower Garden finale) */}
+      {stage !== "flower_garden" && (
+        <>
+          <div
+            aria-hidden="true"
+            className="pointer-events-none fixed inset-0 z-[1]"
+            style={{
+              background:
+                "radial-gradient(ellipse 85% 65% at 50% 42%, rgba(232, 247, 255, 0.34) 0%, rgba(168, 224, 255, 0.16) 45%, rgba(116, 194, 248, 0.22) 100%)",
+            }}
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none fixed inset-0 z-[2] opacity-55"
+            style={{
+              background:
+                "conic-gradient(from 195deg at 50% 18%, transparent 0deg, rgba(255, 255, 255, 0.18) 18deg, transparent 42deg, rgba(218, 244, 255, 0.15) 68deg, transparent 96deg, rgba(255, 255, 255, 0.14) 132deg, transparent 175deg)",
+            }}
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none fixed inset-x-0 top-0 h-[42vh] z-[2]"
+            style={{
+              background:
+                "radial-gradient(ellipse 70% 80% at 22% 18%, rgba(255, 255, 255, 0.14) 0%, transparent 70%), radial-gradient(ellipse 65% 75% at 78% 24%, rgba(235, 249, 255, 0.14) 0%, transparent 70%)",
+            }}
+          />
+        </>
+      )}
 
       {/* Seamless Full-Screen 3D WebGL World */}
       {mounted && (
@@ -328,6 +354,15 @@ export function ExperienceClient() {
           replaySignal={replaySignal}
           onIntroComplete={() => handleIntroComplete(true)}
           onOrbitComplete={handleOrbitComplete}
+          onSorryFinaleComplete={handleSorryFinaleComplete}
+          photos={photos}
+          flowerPhotoIndex={flowerPhotoIndex}
+          flowerPaused={flowerPaused}
+          onFlowerPhotoIndexChange={setFlowerPhotoIndex}
+          onAllFlowerPhotosViewed={() => {
+            setFlowerPaused(true);
+            setFlowerWishOpen(true);
+          }}
         />
       )}
 
@@ -419,12 +454,25 @@ export function ExperienceClient() {
           )}
       </AnimatePresence>
 
-      {/* Emotional Final Surprise Overlay */}
+      {/* 3D Floating Flower Garden Final Photo Experience */}
       <AnimatePresence>
-        {stage === "final_surprise" && closing && (
-          <FinaleOverlay
-            closing={closing}
+        {stage === "flower_garden" && closing && (
+          <FlowerGardenOverlay
             photos={photos}
+            activePhotoIndex={flowerPhotoIndex}
+            paused={flowerPaused}
+            noteOpen={flowerWishOpen}
+            onToggleNote={() => setFlowerWishOpen((o) => !o)}
+            closing={closing}
+            onSelectPhoto={(idx) => {
+              setFlowerPaused(true);
+              setFlowerWishOpen(false);
+              setFlowerPhotoIndex(idx);
+            }}
+            onTogglePause={() => {
+              setFlowerPaused((p) => !p);
+              setFlowerWishOpen(false);
+            }}
             onReplay={handleReplay}
             onStartFresh={handleStartFresh}
           />
