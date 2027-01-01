@@ -28,7 +28,9 @@ import {
   Image as ImageIcon,
 } from "lucide-react";
 import { MUSIC_STAGE_ORDER, type MusicStage } from "@/lib/audio/audioConfig";
+import { DEFAULT_ACCESS_WINDOW, formatTime12h } from "@/lib/config";
 import type {
+  AccessWindowConfigDTO,
   AdminSessionDetailDTO,
   AdminStatsDTO,
   ClosingConfigDTO,
@@ -86,6 +88,9 @@ export function AdminDashboardClient({ admin }: AdminDashboardClientProps) {
     message: "",
     signature: "",
   });
+  const [accessWindow, setAccessWindow] = useState<AccessWindowConfigDTO>(DEFAULT_ACCESS_WINDOW);
+  const [timingSaving, setTimingSaving] = useState(false);
+  const [timingNotice, setTimingNotice] = useState<string | null>(null);
   const [questions, setQuestions] = useState<AdminQuestionRow[]>([]);
   const [settingsSaving, setSettingsSaving] = useState(false);
   const [settingsNotice, setSettingsNotice] = useState<string | null>(null);
@@ -156,6 +161,9 @@ export function AdminDashboardClient({ admin }: AdminDashboardClientProps) {
       if (!res.ok) return;
       const data = await res.json();
       setClosing(data.closing);
+      if (data.accessWindow) {
+        setAccessWindow(data.accessWindow);
+      }
       setQuestions(data.questions);
     } catch {
       // handled silently until user opens settings
@@ -300,6 +308,30 @@ export function AdminDashboardClient({ admin }: AdminDashboardClientProps) {
       setSettingsNotice("Network error while saving.");
     } finally {
       setSettingsSaving(false);
+    }
+  };
+
+  const handleSaveAccessWindow = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setTimingSaving(true);
+    setTimingNotice(null);
+    try {
+      const res = await fetch("/api/admin/config", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ accessWindow }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setTimingNotice(data?.error || "Failed to save access timing.");
+      } else {
+        if (data.accessWindow) setAccessWindow(data.accessWindow);
+        setTimingNotice("Access timing saved and active immediately!");
+      }
+    } catch {
+      setTimingNotice("Network error while saving timing.");
+    } finally {
+      setTimingSaving(false);
     }
   };
 
@@ -838,10 +870,123 @@ export function AdminDashboardClient({ admin }: AdminDashboardClientProps) {
         {/* TAB: SETTINGS & QUESTIONS */}
         {activeTab === "settings" && (
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <form
-              onSubmit={handleSaveClosing}
-              className="rounded-2xl bg-white p-6 border border-[#0b0e14]/10 shadow-sm space-y-4"
-            >
+            <div className="space-y-6">
+              {/* Visitor Access Opening & Closing Timing */}
+              <form
+                onSubmit={handleSaveAccessWindow}
+                className="rounded-2xl bg-white p-6 border border-[#0b0e14]/10 shadow-sm space-y-4"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h2 className="font-display text-lg font-bold flex items-center gap-2">
+                      <Clock className="w-4 h-4 text-[#ff4f97]" aria-hidden="true" />
+                      <span>Visitor Opening &amp; Closing Timing</span>
+                    </h2>
+                    <p className="text-xs text-[#0b0e14]/55 mt-0.5">
+                      Control when visitors can open the public website (supports crossing midnight). Admin stays accessible anytime.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setAccessWindow((w) => ({ ...w, enabled: !w.enabled }))
+                    }
+                    className={[
+                      "shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold border transition cursor-pointer",
+                      accessWindow.enabled
+                        ? "bg-[#ff4f97] text-white border-[#ff4f97]"
+                        : "bg-emerald-50 text-emerald-800 border-emerald-200",
+                    ].join(" ")}
+                  >
+                    {accessWindow.enabled ? "Timed Window ON" : "Always Open (24/7)"}
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label htmlFor="access-open-time" className="block text-xs font-semibold mb-1">
+                      Opening Time
+                    </label>
+                    <input
+                      id="access-open-time"
+                      type="time"
+                      required
+                      disabled={!accessWindow.enabled}
+                      value={accessWindow.openTime}
+                      onChange={(e) =>
+                        setAccessWindow({ ...accessWindow, openTime: e.target.value })
+                      }
+                      className="w-full rounded-xl bg-[#f4f9fd] px-3 py-2 text-sm border border-[#0b0e14]/12 disabled:opacity-50"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="access-close-time" className="block text-xs font-semibold mb-1">
+                      Closing Time
+                    </label>
+                    <input
+                      id="access-close-time"
+                      type="time"
+                      required
+                      disabled={!accessWindow.enabled}
+                      value={accessWindow.closeTime}
+                      onChange={(e) =>
+                        setAccessWindow({ ...accessWindow, closeTime: e.target.value })
+                      }
+                      className="w-full rounded-xl bg-[#f4f9fd] px-3 py-2 text-sm border border-[#0b0e14]/12 disabled:opacity-50"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#0b0e14]/65">
+                  <span>
+                    {accessWindow.enabled
+                      ? `Permitted daily: ${formatTime12h(accessWindow.openTime)} – ${formatTime12h(accessWindow.closeTime)}`
+                      : "Site is currently open 24/7 to desktop/laptop visitors."}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setAccessWindow({
+                          enabled: true,
+                          openTime: "23:00",
+                          closeTime: "00:00",
+                        })
+                      }
+                      className="rounded-lg bg-[#f4f9fd] hover:bg-[#e7f3fc] px-2.5 py-1 text-[11px] font-medium border border-[#0b0e14]/10 cursor-pointer"
+                    >
+                      11 PM – 12 AM
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setAccessWindow((w) => ({ ...w, enabled: false }))
+                      }
+                      className="rounded-lg bg-[#f4f9fd] hover:bg-[#e7f3fc] px-2.5 py-1 text-[11px] font-medium border border-[#0b0e14]/10 cursor-pointer"
+                    >
+                      Open 24/7
+                    </button>
+                  </div>
+                </div>
+
+                {timingNotice && (
+                  <p className="text-xs font-medium text-emerald-700">{timingNotice}</p>
+                )}
+
+                <button
+                  type="submit"
+                  disabled={timingSaving}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#0b0e14] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1a2436] transition cursor-pointer"
+                >
+                  <Save className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>{timingSaving ? "Saving..." : "Save Access Timing"}</span>
+                </button>
+              </form>
+
+              <form
+                onSubmit={handleSaveClosing}
+                className="rounded-2xl bg-white p-6 border border-[#0b0e14]/10 shadow-sm space-y-4"
+              >
               <div>
                 <h2 className="font-display text-lg font-bold">
                   Final Surprise Message
@@ -906,6 +1051,7 @@ export function AdminDashboardClient({ admin }: AdminDashboardClientProps) {
                 <span>{settingsSaving ? "Saving..." : "Save Closing Message"}</span>
               </button>
             </form>
+            </div>
 
             <div className="rounded-2xl bg-white p-6 border border-[#0b0e14]/10 shadow-sm space-y-5">
               <div>

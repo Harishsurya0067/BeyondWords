@@ -2,13 +2,29 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma, isDatabaseConnectionError } from "@/lib/prisma";
 import { getAuthenticatedAdmin } from "@/lib/auth";
-import { mapConfigRows } from "@/lib/config";
+import { mapAccessWindowRows, mapConfigRows } from "@/lib/config";
 
-const updateConfigSchema = z.object({
-  title: z.string().trim().min(1).max(200),
-  message: z.string().min(1).max(5000),
-  signature: z.string().trim().min(1).max(250),
-});
+const HHMM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+const updateConfigSchema = z
+  .object({
+    title: z.string().trim().min(1).max(200).optional(),
+    message: z.string().min(1).max(5000).optional(),
+    signature: z.string().trim().min(1).max(250).optional(),
+    accessWindow: z
+      .object({
+        enabled: z.boolean(),
+        openTime: z.string().regex(HHMM_RE),
+        closeTime: z.string().regex(HHMM_RE),
+      })
+      .optional(),
+  })
+  .refine(
+    (d) =>
+      d.accessWindow !== undefined ||
+      (d.title !== undefined && d.message !== undefined && d.signature !== undefined),
+    { message: "Provide closing message fields or accessWindow timing." }
+  );
 
 export async function GET() {
   try {
@@ -21,7 +37,14 @@ export async function GET() {
       prisma.appConfig.findMany({
         where: {
           key: {
-            in: ["closing_title", "closing_message", "closing_signature"],
+            in: [
+              "closing_title",
+              "closing_message",
+              "closing_signature",
+              "access_window_enabled",
+              "access_open_time",
+              "access_close_time",
+            ],
           },
         },
       }),
@@ -32,6 +55,7 @@ export async function GET() {
 
     return NextResponse.json({
       closing: mapConfigRows(configRows),
+      accessWindow: mapAccessWindowRows(configRows),
       questions,
     });
   } catch (err) {
@@ -54,33 +78,80 @@ export async function PUT(req: NextRequest) {
     const parsed = updateConfigSchema.safeParse(rawBody);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Invalid closing message fields.", details: parsed.error.flatten() },
+        { error: "Invalid configuration fields.", details: parsed.error.flatten() },
         { status: 400 }
       );
     }
 
-    await prisma.$transaction([
-      prisma.appConfig.upsert({
-        where: { key: "closing_title" },
-        update: { value: parsed.data.title },
-        create: { key: "closing_title", value: parsed.data.title },
-      }),
-      prisma.appConfig.upsert({
-        where: { key: "closing_message" },
-        update: { value: parsed.data.message.replace(/\r\n/g, "\n") },
-        create: {
-          key: "closing_message",
-          value: parsed.data.message.replace(/\r\n/g, "\n"),
-        },
-      }),
-      prisma.appConfig.upsert({
-        where: { key: "closing_signature" },
-        update: { value: parsed.data.signature },
-        create: { key: "closing_signature", value: parsed.data.signature },
-      }),
-    ]);
+    const ops = [];
 
-    return NextResponse.json({ closing: parsed.data });
+    if (
+      parsed.data.title !== undefined &&
+      parsed.data.message !== undefined &&
+      parsed.data.signature !== undefined
+    ) {
+      const normalizedMsg = parsed.data.message.replace(/\r\n/g, "\n");
+      ops.push(
+        prisma.appConfig.upsert({
+          where: { key: "closing_title" },
+          update: { value: parsed.data.title },
+          create: { key: "closing_title", value: parsed.data.title },
+        }),
+        prisma.appConfig.upsert({
+          where: { key: "closing_message" },
+          update: { value: normalizedMsg },
+          create: { key: "closing_message", value: normalizedMsg },
+        }),
+        prisma.appConfig.upsert({
+          where: { key: "closing_signature" },
+          update: { value: parsed.data.signature },
+          create: { key: "closing_signature", value: parsed.data.signature },
+        })
+      );
+    }
+
+    if (parsed.data.accessWindow) {
+      const { enabled, openTime, closeTime } = parsed.data.accessWindow;
+      ops.push(
+        prisma.appConfig.upsert({
+          where: { key: "access_window_enabled" },
+          update: { value: String(enabled) },
+          create: { key: "access_window_enabled", value: String(enabled) },
+        }),
+        prisma.appConfig.upsert({
+          where: { key: "access_open_time" },
+          update: { value: openTime },
+          create: { key: "access_open_time", value: openTime },
+        }),
+        prisma.appConfig.upsert({
+          where: { key: "access_close_time" },
+          update: { value: closeTime },
+          create: { key: "access_close_time", value: closeTime },
+        })
+      );
+    }
+
+    await prisma.$transaction(ops);
+
+    const updatedRows = await prisma.appConfig.findMany({
+      where: {
+        key: {
+          in: [
+            "closing_title",
+            "closing_message",
+            "closing_signature",
+            "access_window_enabled",
+            "access_open_time",
+            "access_close_time",
+          ],
+        },
+      },
+    });
+
+    return NextResponse.json({
+      closing: mapConfigRows(updatedRows),
+      accessWindow: mapAccessWindowRows(updatedRows),
+    });
   } catch (err) {
     console.error("PUT /api/admin/config error:", err);
     return NextResponse.json(

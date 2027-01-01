@@ -28,6 +28,12 @@ export interface ClosingConfigDTO {
   signature: string;
 }
 
+export interface AccessWindowConfigDTO {
+  enabled: boolean;
+  openTime: string; // 24-hour "HH:MM", e.g. "23:00"
+  closeTime: string; // 24-hour "HH:MM", e.g. "00:00"
+}
+
 export interface PhotoDTO {
   id: string;
   name: string;

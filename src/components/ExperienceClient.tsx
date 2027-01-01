@@ -5,12 +5,18 @@ import dynamic from "next/dynamic";
 import { AnimatePresence, motion } from "framer-motion";
 import { DatabaseZap, ArrowRight, Laptop, Clock } from "lucide-react";
 import type {
+  AccessWindowConfigDTO,
   AnswerDTO,
   ClosingConfigDTO,
   PhotoDTO,
   QuestionDTO,
   VisitorSessionPayload,
 } from "@/lib/types";
+import {
+  DEFAULT_ACCESS_WINDOW,
+  evaluateAccessWindow,
+  formatTime12h,
+} from "@/lib/config";
 import type { ExperienceStage, PandaReaction } from "./three/ExperienceCanvas";
 import { NewYearFireworksIntro } from "./three/NewYearFireworksIntro";
 import { QuestionOverlay } from "./ui/QuestionOverlay";
@@ -28,6 +34,8 @@ const ExperienceCanvas = dynamic(() => import("./three/ExperienceCanvas"), {
 export function ExperienceClient() {
   const [mounted, setMounted] = useState(false);
   const [isUnsupportedDevice, setIsUnsupportedDevice] = useState(false);
+  const [accessWindow, setAccessWindow] = useState<AccessWindowConfigDTO>(DEFAULT_ACCESS_WINDOW);
+  const [accessConfigLoaded, setAccessConfigLoaded] = useState(false);
   const [isTimeOpen, setIsTimeOpen] = useState(false);
   const [countdownText, setCountdownText] = useState("");
   const [localTimeText, setLocalTimeText] = useState("");
@@ -58,8 +66,9 @@ export function ExperienceClient() {
 
   const happyPulseRef = useRef(0);
 
-  // Desktop/laptop-only check + 11:00 PM to 12:00 AM access window check
+  // Desktop/laptop-only check + fetch admin-permitted opening & closing timing
   useEffect(() => {
+    let active = true;
     const checkDevice = () => {
       const ua = navigator.userAgent || "";
       const isMobileOrTablet =
@@ -69,14 +78,52 @@ export function ExperienceClient() {
       setIsUnsupportedDevice(isMobileOrTablet || tooSmall);
     };
 
+    const fetchAccessWindow = async () => {
+      try {
+        const res = await fetch("/api/access-window", { cache: "no-store" });
+        if (!res.ok) return;
+        const data = (await res.json()) as AccessWindowConfigDTO;
+        if (active && data && typeof data.enabled === "boolean") {
+          setAccessWindow(data);
+        }
+      } catch {
+        // Keep default 11 PM - 12 AM window if unreachable
+      } finally {
+        if (active) setAccessConfigLoaded(true);
+      }
+    };
+
+    checkDevice();
+    setMounted(true);
+    void fetchAccessWindow();
+
+    window.addEventListener("resize", checkDevice);
+    const poll = window.setInterval(() => {
+      if (!hasEnteredWindowRef.current) {
+        void fetchAccessWindow();
+      }
+    }, 20000);
+    return () => {
+      active = false;
+      window.removeEventListener("resize", checkDevice);
+      window.clearInterval(poll);
+    };
+  }, []);
+
+  // Evaluate live local clock against admin-configured opening & closing times
+  useEffect(() => {
+    if (!accessConfigLoaded) return;
     const checkTimeWindow = () => {
       const now = new Date();
-      const isElevenToMidnight = now.getHours() === 23;
-      if (isElevenToMidnight) {
+      const { isOpen, countdownText: remaining } = evaluateAccessWindow(
+        now,
+        accessWindow
+      );
+      if (isOpen) {
         hasEnteredWindowRef.current = true;
       }
-      setIsTimeOpen(isElevenToMidnight || hasEnteredWindowRef.current);
-
+      setIsTimeOpen(isOpen || hasEnteredWindowRef.current);
+      setCountdownText(remaining);
       setLocalTimeText(
         now.toLocaleTimeString([], {
           hour: "2-digit",
@@ -84,33 +131,15 @@ export function ExperienceClient() {
           second: "2-digit",
         })
       );
-
-      if (!isElevenToMidnight && !hasEnteredWindowRef.current) {
-        const nextOpen = new Date(now);
-        nextOpen.setHours(23, 0, 0, 0);
-        const diffMs = Math.max(0, nextOpen.getTime() - now.getTime());
-        const totalSec = Math.floor(diffMs / 1000);
-        const hrs = Math.floor(totalSec / 3600);
-        const mins = Math.floor((totalSec % 3600) / 60);
-        const secs = totalSec % 60;
-        const pad = (n: number) => String(n).padStart(2, "0");
-        setCountdownText(`${pad(hrs)}:${pad(mins)}:${pad(secs)}`);
-      }
     };
 
-    checkDevice();
     checkTimeWindow();
-    setMounted(true);
-
-    window.addEventListener("resize", checkDevice);
     const timer = window.setInterval(checkTimeWindow, 1000);
-    return () => {
-      window.removeEventListener("resize", checkDevice);
-      window.clearInterval(timer);
-    };
-  }, []);
+    return () => window.clearInterval(timer);
+  }, [accessConfigLoaded, accessWindow]);
 
-  const canAccessExperience = mounted && !isUnsupportedDevice && isTimeOpen;
+  const canAccessExperience =
+    mounted && accessConfigLoaded && !isUnsupportedDevice && isTimeOpen;
 
   // Attempt to start audio once allowed on desktop/laptop inside the 11 PM - 12 AM window
   useEffect(() => {
@@ -456,21 +485,23 @@ export function ExperienceClient() {
         </div>
       )}
 
-      {/* Time Window Gate: Open Daily Only From 11:00 PM to 12:00 AM */}
-      {mounted && !isUnsupportedDevice && !isTimeOpen && (
+      {/* Time Window Gate: Open Daily Only During Admin-Permitted Hours */}
+      {mounted && accessConfigLoaded && !isUnsupportedDevice && !isTimeOpen && (
         <div className="fixed inset-0 z-40 flex items-center justify-center px-6">
           <div className="sky-glass max-w-md w-full rounded-[28px] px-7 py-8 text-center">
             <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#ff4f97]/14 text-[#b81d60]">
               <Clock className="h-6 w-6" aria-hidden="true" />
             </div>
             <span className="inline-flex items-center rounded-full bg-[#ff4f97]/12 px-3 py-1 text-[11px] font-semibold tracking-[0.16em] uppercase text-[#b81d60]">
-              11:00 PM – 12:00 AM
+              {formatTime12h(accessWindow.openTime)} – {formatTime12h(accessWindow.closeTime)}
             </span>
             <h1 className="font-display mt-3 text-xl font-bold text-[#0b0e14]">
-              Opens Tonight at 11:00 PM
+              Opens at {formatTime12h(accessWindow.openTime)}
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-[#0b0e14]/75">
-              Beyond Words can only be opened between <strong>11:00 PM</strong> and <strong>12:00 AM</strong>. This page will unlock automatically when it is time.
+              Beyond Words can be opened between{" "}
+              <strong>{formatTime12h(accessWindow.openTime)}</strong> and{" "}
+              <strong>{formatTime12h(accessWindow.closeTime)}</strong>. This page will unlock automatically when it is time.
             </p>
             <div className="mt-5 rounded-2xl bg-white/70 border border-white px-4 py-3">
               <p className="text-[11px] uppercase tracking-[0.14em] text-[#0b0e14]/55">
