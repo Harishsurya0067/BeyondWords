@@ -926,12 +926,12 @@ export function FloatingFlowerGarden3D({
         enableDamping
         dampingFactor={0.055}
         enablePan={false}
-        minDistance={5.5}
-        maxDistance={22}
-        minPolarAngle={0.22}
-        maxPolarAngle={Math.PI * 0.49}
-        rotateSpeed={0.68}
-        zoomSpeed={0.8}
+        minDistance={4.8}
+        maxDistance={24}
+        minPolarAngle={0.08}
+        maxPolarAngle={Math.PI * 0.65}
+        rotateSpeed={0.82}
+        zoomSpeed={0.9}
         onStart={() => {
           userDraggingRef.current = true;
           onUserInteractRef.current?.();

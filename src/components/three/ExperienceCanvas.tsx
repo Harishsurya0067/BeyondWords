@@ -2,7 +2,8 @@
 
 import React, { useEffect, useMemo, useRef } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Environment, Lightformer, ContactShadows } from "@react-three/drei";
+import { Environment, Lightformer, ContactShadows, OrbitControls } from "@react-three/drei";
+import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import * as THREE from "three";
 import gsap from "gsap";
 import { audioManager } from "@/lib/audio/AudioManager";
@@ -2316,11 +2317,32 @@ function AmbientSparkles({
 
 // ==================== CAMERA & TIMELINE CONTROLLER ====================
 
-function CameraRig({ choreography }: { choreography: React.MutableRefObject<ChoreographyState> }) {
+function CameraRig({
+  choreography,
+  stage,
+}: {
+  choreography: React.MutableRefObject<ChoreographyState>;
+  stage: ExperienceStage;
+}) {
   const { camera, size } = useThree();
   const camCfg = ANIMATION_CONFIG.camera;
+  const orbitRef = useRef<OrbitControlsImpl | null>(null);
+  const interactive = stage === "questions" || stage === "final_surprise";
+
+  useEffect(() => {
+    if (interactive && orbitRef.current) {
+      if (stage === "final_surprise") {
+        camera.position.set(0, 0.34, ANIMATION_CONFIG.camera.finaleDistance);
+      }
+      orbitRef.current.target.set(0, 0.46, 0);
+      orbitRef.current.update();
+    }
+  }, [interactive, stage, camera]);
 
   useFrame((state) => {
+    // Allow full 360° interactive OrbitControls rotation during questions & SORRY finale
+    if (interactive) return;
+
     const t = state.clock.elapsedTime;
     const c = choreography.current;
     const aspect = size.width / Math.max(1, size.height);
@@ -2351,7 +2373,22 @@ function CameraRig({ choreography }: { choreography: React.MutableRefObject<Chor
     const lookY = THREE.MathUtils.lerp(c.pandaOffsetY * 0.45 + 0.12, 0.38, c.orbitBlend);
     camera.lookAt(0, lookY, 0);
   });
-  return null;
+
+  return (
+    <OrbitControls
+      ref={orbitRef}
+      enabled={interactive}
+      enableDamping
+      dampingFactor={0.055}
+      enablePan={false}
+      minDistance={3.0}
+      maxDistance={12.5}
+      minPolarAngle={0.14}
+      maxPolarAngle={Math.PI * 0.56}
+      rotateSpeed={0.78}
+      zoomSpeed={0.85}
+    />
+  );
 }
 
 function SceneController({
@@ -2673,7 +2710,7 @@ function SceneController({
         <Lightformer form="rect" intensity={1.0} color="#d6efff" scale={[8, 6, 1]} position={[-5, 1, -4]} target={[0, 0, 0]} />
       </Environment>
 
-      <CameraRig choreography={choreography} />
+      <CameraRig choreography={choreography} stage={stage} />
       <SakuraGarden choreography={choreography} />
       <BeatWaveRibbons choreography={choreography} />
       <WordCloudEngine choreography={choreography} />

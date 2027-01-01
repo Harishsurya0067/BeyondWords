@@ -11,13 +11,14 @@ interface EscapingNoButtonProps {
 }
 
 const TRIGGER_RADIUS = 128;
-const RESET_AFTER_MS = 30_000; // Returns cleanly to initial placement after 30 seconds
+const RESET_AFTER_MS = 20_000; // Returns cleanly to initial placement after 20 seconds and stays constant
 
 /**
  * Light-pink capsule NO button with a sad face inside.
- * - Moves smoothly forward/sideways along the cursor's horizontal flow (never jumping wildly up & down).
+ * - Moves smoothly in all directions away from approaching cursor for up to 20 seconds.
  * - Clamped safely within the viewport and away from the YES button.
- * - Returns to its initial resting place after 30 seconds.
+ * - After 20 seconds, returns to its initial resting place and stays constant for the rest of that question.
+ * - Repeats cleanly for every new question (resetKey).
  * - Cannot be successfully clicked.
  */
 export function EscapingNoButton({
@@ -30,6 +31,7 @@ export function EscapingNoButton({
   const offsetRef = useRef({ x: 0, y: 0, vx: 0, vy: 0 });
   const cursorRef = useRef({ x: -9999, y: -9999, active: false });
   const dodgingRef = useRef(false);
+  const lockedAtRestRef = useRef(false);
   const resetTimerRef = useRef<number | null>(null);
   const resetAtRef = useRef<number | null>(null);
 
@@ -40,10 +42,11 @@ export function EscapingNoButton({
     }
   };
 
-  // Reset immediately when moving to a new question
+  // Reset immediately when moving to a new question so every question gets a fresh 20s window
   useEffect(() => {
     clearResetTimer();
     resetAtRef.current = null;
+    lockedAtRestRef.current = false;
     offsetRef.current = { x: 0, y: 0, vx: 0, vy: 0 };
     dodgingRef.current = false;
     onDodgingChange?.(false);
@@ -59,6 +62,12 @@ export function EscapingNoButton({
     const tick = () => {
       const btn = btnRef.current;
       if (btn) {
+        if (lockedAtRestRef.current) {
+          btn.style.transform = "translate3d(0px, 0px, 0px)";
+          rafId = window.requestAnimationFrame(tick);
+          return;
+        }
+
         const rect = btn.getBoundingClientRect();
         const cur = offsetRef.current;
 
@@ -74,19 +83,20 @@ export function EscapingNoButton({
         const isExpired = resetAtRef.current !== null && now >= resetAtRef.current;
 
         if (isExpired) {
-          // 30s elapsed -> smoothly return to initial placement
-          cur.vx += (0 - cur.x) * 0.09;
-          cur.vy += (0 - cur.y) * 0.09;
+          // 20s elapsed -> smoothly return to initial placement and lock constant
+          cur.vx += (0 - cur.x) * 0.11;
+          cur.vy += (0 - cur.y) * 0.11;
           cur.vx *= 0.78;
           cur.vy *= 0.78;
           cur.x += cur.vx;
           cur.y += cur.vy;
-          if (Math.hypot(cur.x, cur.y) < 0.6 && Math.hypot(cur.vx, cur.vy) < 0.2) {
+          if (Math.hypot(cur.x, cur.y) < 0.7 && Math.hypot(cur.vx, cur.vy) < 0.25) {
             cur.x = 0;
             cur.y = 0;
             cur.vx = 0;
             cur.vy = 0;
             resetAtRef.current = null;
+            lockedAtRestRef.current = true;
             if (dodgingRef.current) {
               dodgingRef.current = false;
               onDodgingChange?.(false);
@@ -200,7 +210,11 @@ export function EscapingNoButton({
     e.preventDefault();
     e.stopPropagation();
     void audioManager.playSfx("button_no");
-    // Give a smooth extra horizontal glide away if tapped/clicked
+    if (lockedAtRestRef.current) {
+      // Already returned after 20s -> stay constantly at initial resting position
+      return;
+    }
+    // Give a smooth extra horizontal glide away if tapped/clicked during the 20s window
     const dir = offsetRef.current.x >= 0 ? 1 : -1;
     offsetRef.current.vx += dir * 24;
     if (resetAtRef.current === null) {
