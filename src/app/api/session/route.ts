@@ -150,7 +150,7 @@ export async function POST(req: NextRequest) {
       },
     });
 
-    const [questions, configRows] = await Promise.all([
+    const [questions, configRows, photoRows] = await Promise.all([
       prisma.question.findMany({
         where: { isActive: true },
         orderBy: { order: "asc" },
@@ -159,11 +159,25 @@ export async function POST(req: NextRequest) {
       prisma.appConfig.findMany({
         where: {
           key: {
-            in: ["closing_title", "closing_message", "closing_signature"],
+            in: ["closing_title", "closing_message", "closing_signature", "music_stage_map"],
           },
         },
       }),
+      prisma.customPhoto.findMany({
+        orderBy: [{ order: "asc" }, { createdAt: "asc" }],
+        select: { id: true, name: true, caption: true },
+      }),
     ]);
+
+    const musicMapRow = configRows.find((r) => r.key === "music_stage_map");
+    let musicMap: Record<string, string> | undefined;
+    if (musicMapRow?.value) {
+      try {
+        musicMap = JSON.parse(musicMapRow.value) as Record<string, string>;
+      } catch {
+        musicMap = undefined;
+      }
+    }
 
     const res = NextResponse.json(
       {
@@ -177,6 +191,13 @@ export async function POST(req: NextRequest) {
         questions,
         answers: [],
         closing: mapConfigRows(configRows),
+        musicMap,
+        photos: photoRows.map((p) => ({
+          id: p.id,
+          name: p.name,
+          caption: p.caption,
+          url: `/api/photos/${encodeURIComponent(p.name)}`,
+        })),
       },
       { status: 201 }
     );

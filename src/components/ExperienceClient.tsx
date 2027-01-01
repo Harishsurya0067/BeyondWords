@@ -70,12 +70,21 @@ export function ExperienceClient() {
     setMounted(true);
   }, []);
 
-  // Load or restore real PostgreSQL session via GET /api/session
+  // Load or restore real PostgreSQL session via GET /api/session (supports ?fresh=1 to test from Q1)
   useEffect(() => {
     let active = true;
     async function loadSession() {
       try {
-        const res = await fetch("/api/session", { cache: "no-store" });
+        const params = new URLSearchParams(window.location.search);
+        const startFresh = params.get("fresh") === "1" || params.get("reset") === "1";
+        if (startFresh) {
+          window.history.replaceState({}, "", window.location.pathname);
+        }
+
+        const res = await fetch("/api/session", {
+          method: startFresh ? "POST" : "GET",
+          cache: "no-store",
+        });
         const data = await res.json();
         if (!active) return;
 
@@ -246,6 +255,33 @@ export function ExperienceClient() {
     setReplaySignal((n) => n + 1);
   };
 
+  const handleStartFresh = async () => {
+    try {
+      const res = await fetch("/api/session", { method: "POST", cache: "no-store" });
+      const data = await res.json();
+      if (res.ok && data?.session?.id) {
+        const payload = data as VisitorSessionPayload;
+        if (payload.musicMap) {
+          audioManager.setCustomMusicMap(payload.musicMap);
+        }
+        setSessionId(payload.session.id);
+        setQuestions(payload.questions);
+        setAnswers([]);
+        setClosing(payload.closing);
+        setPhotos(payload.photos || []);
+        setIsCompleted(false);
+        setIsRestoredPartial(false);
+        setViewedQuestionIds(new Set());
+        setSkipSignal(0);
+        setStage("intro");
+        setReplaySignal((n) => n + 1);
+      }
+    } catch {
+      // Fallback: reload with ?fresh=1
+      window.location.href = "/?fresh=1";
+    }
+  };
+
   return (
     <main className="relative w-full h-[100dvh] overflow-hidden bg-[#90D5FF]">
       {/* Dreamy Sky Atmospheric Layers (subtle blue depth, soft light rays, delicate cloud mist) */}
@@ -383,7 +419,12 @@ export function ExperienceClient() {
       {/* Emotional Final Surprise Overlay */}
       <AnimatePresence>
         {stage === "final_surprise" && closing && (
-          <FinaleOverlay closing={closing} photos={photos} onReplay={handleReplay} />
+          <FinaleOverlay
+            closing={closing}
+            photos={photos}
+            onReplay={handleReplay}
+            onStartFresh={handleStartFresh}
+          />
         )}
       </AnimatePresence>
     </main>

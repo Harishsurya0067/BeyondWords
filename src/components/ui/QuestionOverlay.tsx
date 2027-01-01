@@ -349,9 +349,10 @@ interface FinaleOverlayProps {
   closing: ClosingConfigDTO;
   photos?: PhotoDTO[];
   onReplay: () => void;
+  onStartFresh?: () => void;
 }
 
-export function FinaleOverlay({ closing, photos = [], onReplay }: FinaleOverlayProps) {
+export function FinaleOverlay({ closing, photos = [], onReplay, onStartFresh }: FinaleOverlayProps) {
   const [photoIdx, setPhotoIdx] = useState(0);
   const [direction, setDirection] = useState(1);
   const [paused, setPaused] = useState(false);
@@ -517,7 +518,7 @@ export function FinaleOverlay({ closing, photos = [], onReplay }: FinaleOverlayP
           — {closing.signature}
         </p>
 
-        <div className="mt-5 flex items-center justify-center">
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
           <button
             type="button"
             onClick={onReplay}
@@ -526,6 +527,16 @@ export function FinaleOverlay({ closing, photos = [], onReplay }: FinaleOverlayP
             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Replay Animation</span>
           </button>
+          {onStartFresh && (
+            <button
+              type="button"
+              onClick={onStartFresh}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#ff4f97]/30 bg-[#ff4f97]/12 px-4 py-1.5 text-xs font-semibold text-[#b81d60] hover:bg-[#ff4f97]/20 transition cursor-pointer"
+            >
+              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Start Fresh (Test from Q1)</span>
+            </button>
+          )}
         </div>
       </div>
     </motion.div>
