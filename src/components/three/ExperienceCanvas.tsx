@@ -2480,6 +2480,11 @@ function SceneController({
 
     if (stage === "garden_orbit") {
       if (timelineRef.current) timelineRef.current.kill();
+      // Start Question #1 song immediately when the New Year animation ends
+      void audioManager.setMusicStage(
+        currentQuestionIndex >= 23 ? "questions_after_23" : "questions"
+      );
+
       const prefersReduced =
         typeof window !== "undefined" &&
         window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -2558,7 +2563,6 @@ function SceneController({
             duration: 2.8,
             ease: "power2.out",
             onStart: () => {
-              void audioManager.setMusicStage("panda_appearance");
               void audioManager.playSfx("panda_appearance");
             },
           },

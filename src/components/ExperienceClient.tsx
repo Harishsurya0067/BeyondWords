@@ -141,20 +141,48 @@ export function ExperienceClient() {
   const canAccessExperience =
     mounted && accessConfigLoaded && !isUnsupportedDevice && isTimeOpen;
 
-  // Attempt to start audio once allowed on desktop/laptop inside the 11 PM - 12 AM window
+  // Start audio automatically from the beginning (with seamless background retry & zero-prompt gesture listeners)
   useEffect(() => {
     if (!canAccessExperience) return;
-    void audioManager.unlock();
-    const handleFirstGesture = () => {
-      void audioManager.unlock();
-      window.removeEventListener("pointerdown", handleFirstGesture);
-      window.removeEventListener("keydown", handleFirstGesture);
+    let active = true;
+
+    const events = [
+      "pointerdown",
+      "mousedown",
+      "touchstart",
+      "keydown",
+      "wheel",
+      "pointermove",
+      "mousemove",
+    ] as const;
+
+    const cleanup = () => {
+      events.forEach((ev) => window.removeEventListener(ev, tryUnlock));
     };
-    window.addEventListener("pointerdown", handleFirstGesture, { passive: true });
-    window.addEventListener("keydown", handleFirstGesture, { passive: true });
+
+    const tryUnlock = async () => {
+      if (!active) return;
+      const ok = await audioManager.unlock();
+      if (ok) {
+        cleanup();
+      }
+    };
+
+    void tryUnlock();
+    events.forEach((ev) => window.addEventListener(ev, tryUnlock, { passive: true }));
+    const retryTimer = window.setInterval(() => {
+      if (audioManager.getSnapshot().unlocked) {
+        window.clearInterval(retryTimer);
+        cleanup();
+      } else {
+        void tryUnlock();
+      }
+    }, 350);
+
     return () => {
-      window.removeEventListener("pointerdown", handleFirstGesture);
-      window.removeEventListener("keydown", handleFirstGesture);
+      active = false;
+      window.clearInterval(retryTimer);
+      cleanup();
     };
   }, [canAccessExperience]);
 

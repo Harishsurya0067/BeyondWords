@@ -411,7 +411,7 @@ class AudioManagerImpl {
 
   public async playSfx(id: SfxId): Promise<void> {
     this.ensurePrefsLoaded();
-    if (!this.unlocked || this.prefs.muted) return;
+    if (!this.unlocked || this.prefs.muted || this.prefs.sfxVolume <= 0.001) return;
 
     const cfg = SFX_CONFIG[id];
     if (!cfg) return;
