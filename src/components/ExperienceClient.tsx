@@ -99,12 +99,9 @@ export function ExperienceClient() {
         setPhotos(payload.photos || []);
         setIsCompleted(payload.session.isCompleted);
 
-        if (payload.session.isCompleted) {
-          setStage("final_surprise");
-        } else if (payload.answers.length > 0 && payload.questions.length > 0) {
-          // Returning visitor mid-flow: restore right to the next unanswered question
+        if (!payload.session.isCompleted && payload.answers.length > 0 && payload.questions.length > 0) {
+          // Remember partial progress so once the New Year intro completes/is skipped, we resume cleanly
           setIsRestoredPartial(true);
-          setStage("questions");
         }
 
         setSessionLoaded(true);

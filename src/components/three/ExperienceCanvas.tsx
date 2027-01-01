@@ -1269,19 +1269,22 @@ function RedPanda({
 
     if (happyPulseRef.current > 0) happyPulseRef.current = Math.max(0, happyPulseRef.current - dt * 1.15);
 
-    // Distinct expressive variation per question index + live interaction reaction
-    const qVariantTilt = [0.06, -0.1, 0.14, -0.05, 0.09, -0.13, 0.04][questionIndex % 7];
-    const qVariantPitch = [-0.03, 0.04, -0.06, 0.02, -0.04, 0.06, 0.0][questionIndex % 7];
-    const qVariantYaw = [0.08, -0.09, 0.05, -0.12, 0.1, -0.04, 0.06][questionIndex % 7];
-    const qVariantEar = [0.0, 0.12, -0.05, 0.08, -0.04, 0.14, 0.03][questionIndex % 7];
-    const qVariantMood = [0.42, 0.65, 0.3, 0.78, 0.5, 0.25, 0.7][questionIndex % 7];
+    // Distinct expressive variation per question index (normalized for -1/negative indices) + live interaction reaction
+    const qIdx = ((Math.trunc(Number.isFinite(questionIndex) ? questionIndex : 0) % 7) + 7) % 7;
+    const qVariantTilt = [0.06, -0.1, 0.14, -0.05, 0.09, -0.13, 0.04][qIdx] ?? 0;
+    const qVariantPitch = [-0.03, 0.04, -0.06, 0.02, -0.04, 0.06, 0.0][qIdx] ?? 0;
+    const qVariantYaw = [0.08, -0.09, 0.05, -0.12, 0.1, -0.04, 0.06][qIdx] ?? 0;
+    const qVariantEar = [0.0, 0.12, -0.05, 0.08, -0.04, 0.14, 0.03][qIdx] ?? 0;
+    const qVariantMood = [0.42, 0.65, 0.3, 0.78, 0.5, 0.25, 0.7][qIdx] ?? 0.42;
+
+    const safePandaMood = Number.isFinite(c.pandaMood) ? c.pandaMood : 0.35;
 
     // Smooth per-question expressive reactions during questions stage
-    let targetMood = c.pandaMood;
+    let targetMood = safePandaMood;
     let targetTiltZ = 0;
     let targetPitchX = 0;
     let targetYawY = 0;
-    let targetEarDroop = THREE.MathUtils.lerp(0.2, 0.0, c.pandaMood);
+    let targetEarDroop = THREE.MathUtils.lerp(0.2, 0.0, safePandaMood);
 
     if (!isFinale) {
       switch (reaction) {
@@ -1325,16 +1328,25 @@ function RedPanda({
     }
 
     const rs = reactionSmooth.current;
+    if (!Number.isFinite(rs.mood)) rs.mood = targetMood;
+    if (!Number.isFinite(rs.tiltZ)) rs.tiltZ = targetTiltZ;
+    if (!Number.isFinite(rs.pitchX)) rs.pitchX = targetPitchX;
+    if (!Number.isFinite(rs.earDroop)) rs.earDroop = targetEarDroop;
+
     rs.mood = THREE.MathUtils.lerp(rs.mood, targetMood, dt * 4.5);
     rs.tiltZ = THREE.MathUtils.lerp(rs.tiltZ, targetTiltZ, dt * 4.5);
     rs.pitchX = THREE.MathUtils.lerp(rs.pitchX, targetPitchX, dt * 4.5);
     rs.earDroop = THREE.MathUtils.lerp(rs.earDroop, targetEarDroop, dt * 4.5);
 
-    const joy = Math.max(rs.mood, happyPulseRef.current);
+    const joy = Math.max(Number.isFinite(rs.mood) ? rs.mood : 0.35, happyPulseRef.current);
 
     const pCfg = ANIMATION_CONFIG.panda;
-    lookSmooth.current.x = THREE.MathUtils.lerp(lookSmooth.current.x, pointer.x, dt * pCfg.gazeFollowSpeed);
-    lookSmooth.current.y = THREE.MathUtils.lerp(lookSmooth.current.y, pointer.y, dt * pCfg.gazeFollowSpeed);
+    const targetLookX = Number.isFinite(pointer.x) ? pointer.x : 0;
+    const targetLookY = Number.isFinite(pointer.y) ? pointer.y : 0;
+    if (!Number.isFinite(lookSmooth.current.x)) lookSmooth.current.x = 0;
+    if (!Number.isFinite(lookSmooth.current.y)) lookSmooth.current.y = 0;
+    lookSmooth.current.x = THREE.MathUtils.lerp(lookSmooth.current.x, targetLookX, dt * pCfg.gazeFollowSpeed);
+    lookSmooth.current.y = THREE.MathUtils.lerp(lookSmooth.current.y, targetLookY, dt * pCfg.gazeFollowSpeed);
 
     const breathe = Math.sin(t * pCfg.breathingSpeed) * 0.5 + 0.5;
     if (bodyGroupRef.current) {
