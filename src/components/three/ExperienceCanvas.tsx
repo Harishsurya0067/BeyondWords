@@ -78,8 +78,8 @@ export const ANIMATION_CONFIG = {
   },
 
   sakura: {
-    blossomCount: 3800,
-    bedCount: 520,
+    blossomCount: 5400,
+    bedCount: 680,
     petalCount: 44,
     petalBaseSpeedY: 0.22,
     petalSpeedRangeY: 0.24,
@@ -1788,6 +1788,13 @@ function SakuraGarden({ choreography }: { choreography: React.MutableRefObject<C
       { base: [4.3, -1.02, -6.2], lean: [-1.5, 3.7, 0.8], scale: 1.15 },
       { base: [-2.8, -1.02, -10.5], lean: [1.2, 3.4, 0.5], scale: 1.0 },
       { base: [3.4, -1.02, -11.0], lean: [-1.3, 3.5, 0.4], scale: 1.05 },
+      // Extra Sakura trees directly behind and framing the Red Panda
+      { base: [-2.1, -1.04, -3.9], lean: [1.05, 3.35, 0.4], scale: 1.12 },
+      { base: [2.25, -1.04, -4.1], lean: [-1.0, 3.4, 0.45], scale: 1.14 },
+      { base: [-0.35, -1.02, -8.4], lean: [0.55, 3.9, 0.5], scale: 1.22 },
+      { base: [-6.1, -1.02, -3.5], lean: [1.4, 3.6, 0.6], scale: 1.12 },
+      { base: [6.0, -1.02, -3.7], lean: [-1.35, 3.5, 0.55], scale: 1.12 },
+      { base: [0.4, -1.02, -13.6], lean: [-0.45, 4.0, 0.6], scale: 1.25 },
       // Surrounding outer-ring Sakura trees for full 360° 3D camera orbit depth (kept clear of center front view)
       { base: [-5.8, -1.04, 4.2], lean: [1.1, 3.5, -0.7], scale: 1.08 },
       { base: [5.9, -1.04, 3.9], lean: [-1.2, 3.4, -0.6], scale: 1.06 },
@@ -2394,7 +2401,7 @@ function SceneController({
           sorryForm: 0,
           sorryTint: 0,
           sorryAbsorb: 0,
-          pandaReveal: 1,
+          pandaReveal: 0,
           pandaOffsetY: 0.44,
           pandaScale: 0.98,
           pandaMood: 0.85,
@@ -2403,7 +2410,7 @@ function SceneController({
         return;
       }
 
-      // Immediately show the Red Panda holding SORRY centered with SORRY words raining softly BEFORE photos appear
+      // First show ONLY the Red Panda holding SORRY centered with SORRY words raining softly; then fade panda out for the fullscreen photo/closing showcase
       const finaleTl = gsap.timeline();
       finaleTl
         .to(c, {
@@ -2429,12 +2436,12 @@ function SceneController({
             void audioManager.playSfx("sorry_transition");
           },
         })
-        // Hold the panda clearly displaying SORRY in the SORRY rain before photos appear (at ~5.2s)
-        .to({}, { duration: 3.6 })
+        // Hold the panda clearly displaying SORRY in the SORRY rain before fading out for fullscreen photos
+        .to({}, { duration: 3.4 })
         .to(c, {
-          pandaMood: 0.82,
+          pandaReveal: 0,
           finaleProgress: 1,
-          duration: 1.4,
+          duration: 1.1,
           ease: "power2.inOut",
           onStart: () => {
             void audioManager.setMusicStage("final_surprise");

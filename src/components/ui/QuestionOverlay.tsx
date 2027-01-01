@@ -388,55 +388,55 @@ export function FinaleOverlay({ closing, photos = [], onReplay }: FinaleOverlayP
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 28, scale: 0.96 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ delay: 5.2, duration: 1.0, ease: [0.22, 1, 0.36, 1] }}
-      className="fixed inset-x-0 bottom-[3vh] sm:bottom-[5vh] z-20 flex flex-col items-center px-4 sm:px-6 pointer-events-none"
+      initial={{ opacity: 0, scale: 0.98 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={{ delay: 5.0, duration: 1.0, ease: [0.22, 1, 0.36, 1] }}
+      className="fixed inset-0 z-20 flex flex-col items-center justify-center px-4 py-6 sm:px-10 sm:py-8 pointer-events-none"
     >
-      <div className="sky-glass pointer-events-auto max-w-[680px] w-full rounded-[24px] sm:rounded-[30px] px-5 py-5 sm:px-9 sm:py-6 text-center overflow-visible">
+      <div className="sky-glass pointer-events-auto max-w-[980px] w-full max-h-[92vh] overflow-y-auto rounded-[28px] sm:rounded-[34px] px-5 py-6 sm:px-10 sm:py-8 text-center flex flex-col items-center justify-center">
         {activePhoto && (
           <div
-            className="mb-4 relative mx-auto w-full max-w-[540px]"
+            className="mb-5 relative mx-auto w-full max-w-[820px]"
             onMouseEnter={() => setPaused(true)}
             onMouseLeave={() => setPaused(false)}
           >
-            <div className="relative flex items-center justify-center gap-2.5 sm:gap-4">
+            <div className="relative flex items-center justify-center gap-3 sm:gap-5">
               {/* Previous photo peek */}
               {prevPhoto && (
                 <button
                   type="button"
                   onClick={goPrev}
                   aria-label="View previous photo"
-                  className="hidden sm:block w-[108px] shrink-0 overflow-hidden rounded-xl border border-white/75 bg-white/50 opacity-65 hover:opacity-90 scale-90 hover:scale-95 transition-all duration-300 shadow-md cursor-pointer"
+                  className="hidden sm:block w-[150px] md:w-[175px] shrink-0 overflow-hidden rounded-2xl border border-white/75 bg-white/50 opacity-65 hover:opacity-95 scale-90 hover:scale-95 transition-all duration-300 shadow-md cursor-pointer"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={prevPhoto.url}
                     alt={prevPhoto.caption || "Previous memory"}
-                    className="h-[116px] w-full object-cover"
+                    className="h-[190px] md:h-[220px] w-full object-cover object-top"
                   />
                 </button>
               )}
 
-              {/* Active center sliding photo */}
-              <div className="relative w-full max-w-[260px] sm:max-w-[280px] shrink-0 overflow-hidden rounded-2xl border-2 border-white/90 bg-white/70 shadow-[0_12px_32px_rgba(11,14,20,0.14)]">
+              {/* Active center sliding photo (fullscreen-sized, uncropped portrait-safe framing) */}
+              <div className="relative w-full max-w-[340px] sm:max-w-[420px] shrink-0 overflow-hidden rounded-2xl border-2 border-white/90 bg-white/80 shadow-[0_16px_42px_rgba(11,14,20,0.18)]">
                 <AnimatePresence mode="wait" initial={false} custom={direction}>
                   <motion.div
                     key={activePhoto.id}
                     custom={direction}
-                    initial={{ opacity: 0, x: direction > 0 ? 48 : -48, scale: 0.96 }}
+                    initial={{ opacity: 0, x: direction > 0 ? 54 : -54, scale: 0.96 }}
                     animate={{ opacity: 1, x: 0, scale: 1 }}
-                    exit={{ opacity: 0, x: direction > 0 ? -48 : 48, scale: 0.96 }}
+                    exit={{ opacity: 0, x: direction > 0 ? -54 : 54, scale: 0.96 }}
                     transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
                       src={activePhoto.url}
                       alt={activePhoto.caption || "Memory"}
-                      className="h-[175px] sm:h-[190px] w-full object-cover"
+                      className="max-h-[42vh] min-h-[240px] w-full object-contain bg-[#f7f2f8]/60"
                     />
                     {activePhoto.caption && (
-                      <p className="px-3 py-1.5 text-xs font-medium text-[#0b0e14]/80 bg-white/80">
+                      <p className="px-4 py-2 text-xs sm:text-sm font-medium text-[#0b0e14]/85 bg-white/85">
                         {activePhoto.caption}
                       </p>
                     )}
@@ -450,13 +450,13 @@ export function FinaleOverlay({ closing, photos = [], onReplay }: FinaleOverlayP
                   type="button"
                   onClick={goNext}
                   aria-label="View next photo"
-                  className="hidden sm:block w-[108px] shrink-0 overflow-hidden rounded-xl border border-white/75 bg-white/50 opacity-65 hover:opacity-90 scale-90 hover:scale-95 transition-all duration-300 shadow-md cursor-pointer"
+                  className="hidden sm:block w-[150px] md:w-[175px] shrink-0 overflow-hidden rounded-2xl border border-white/75 bg-white/50 opacity-65 hover:opacity-95 scale-90 hover:scale-95 transition-all duration-300 shadow-md cursor-pointer"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={nextPhoto.url}
                     alt={nextPhoto.caption || "Next memory"}
-                    className="h-[116px] w-full object-cover"
+                    className="h-[190px] md:h-[220px] w-full object-cover object-top"
                   />
                 </button>
               )}
