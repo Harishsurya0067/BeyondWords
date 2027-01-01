@@ -80,10 +80,17 @@ export function ExperienceClient() {
           window.history.replaceState({}, "", window.location.pathname);
         }
 
-        const res = await fetch("/api/session", {
+        let res = await fetch("/api/session", {
           method: startFresh ? "POST" : "GET",
           cache: "no-store",
         });
+        if (!res.ok && res.status === 503 && active) {
+          await new Promise((r) => setTimeout(r, 1200));
+          res = await fetch("/api/session", {
+            method: startFresh ? "POST" : "GET",
+            cache: "no-store",
+          });
+        }
         const data = await res.json();
         if (!active) return;
 

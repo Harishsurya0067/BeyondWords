@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
-import { prisma, isDatabaseConnectionError } from "@/lib/prisma";
+import { prisma, isDatabaseConnectionError, withDbRetry } from "@/lib/prisma";
 import { mapConfigRows, VISITOR_COOKIE_NAME } from "@/lib/config";
 import { shouldUseSecureCookie } from "@/lib/auth";
 
@@ -26,57 +26,63 @@ export async function GET(req: NextRequest) {
       );
 
     let session = isUuid
-      ? await prisma.session.findUnique({
-          where: { id: existingCookieId },
+      ? await withDbRetry(() =>
+          prisma.session.findUnique({
+            where: { id: existingCookieId },
+            include: {
+              answers: {
+                orderBy: { submittedAt: "asc" },
+              },
+            },
+          })
+        )
+      : null;
+
+    let createdNew = false;
+    if (!session) {
+      const newId = crypto.randomUUID();
+      session = await withDbRetry(() =>
+        prisma.session.create({
+          data: {
+            id: newId,
+            userAgent: req.headers.get("user-agent")?.slice(0, 512) ?? null,
+          },
           include: {
             answers: {
               orderBy: { submittedAt: "asc" },
             },
           },
         })
-      : null;
-
-    let createdNew = false;
-    if (!session) {
-      const newId = crypto.randomUUID();
-      session = await prisma.session.create({
-        data: {
-          id: newId,
-          userAgent: req.headers.get("user-agent")?.slice(0, 512) ?? null,
-        },
-        include: {
-          answers: {
-            orderBy: { submittedAt: "asc" },
-          },
-        },
-      });
+      );
       createdNew = true;
     }
 
-    const [questions, configRows, photoRows] = await Promise.all([
-      prisma.question.findMany({
-        where: { isActive: true },
-        orderBy: { order: "asc" },
-        select: {
-          id: true,
-          order: true,
-          slug: true,
-          text: true,
-          type: true,
-        },
-      }),
-      prisma.appConfig.findMany({
-        where: {
-          key: {
-            in: ["closing_title", "closing_message", "closing_signature", "music_stage_map"],
+    const [questions, configRows, photoRows] = await withDbRetry(() =>
+      Promise.all([
+        prisma.question.findMany({
+          where: { isActive: true },
+          orderBy: { order: "asc" },
+          select: {
+            id: true,
+            order: true,
+            slug: true,
+            text: true,
+            type: true,
           },
-        },
-      }),
-      prisma.customPhoto.findMany({
-        orderBy: [{ order: "asc" }, { createdAt: "asc" }],
-        select: { id: true, name: true, caption: true },
-      }),
-    ]);
+        }),
+        prisma.appConfig.findMany({
+          where: {
+            key: {
+              in: ["closing_title", "closing_message", "closing_signature", "music_stage_map"],
+            },
+          },
+        }),
+        prisma.customPhoto.findMany({
+          orderBy: [{ order: "asc" }, { createdAt: "asc" }],
+          select: { id: true, name: true, caption: true },
+        }),
+      ])
+    );
 
     const musicMapRow = configRows.find((r) => r.key === "music_stage_map");
     let musicMap: Record<string, string> | undefined;
@@ -143,31 +149,33 @@ export async function POST(req: NextRequest) {
   try {
     // Explicit endpoint if a visitor wants to start a fresh visit while keeping previous records intact in DB
     const newId = crypto.randomUUID();
-    const session = await prisma.session.create({
-      data: {
-        id: newId,
-        userAgent: req.headers.get("user-agent")?.slice(0, 512) ?? null,
-      },
-    });
-
-    const [questions, configRows, photoRows] = await Promise.all([
-      prisma.question.findMany({
-        where: { isActive: true },
-        orderBy: { order: "asc" },
-        select: { id: true, order: true, slug: true, text: true, type: true },
-      }),
-      prisma.appConfig.findMany({
-        where: {
-          key: {
-            in: ["closing_title", "closing_message", "closing_signature", "music_stage_map"],
-          },
+    const [session, questions, configRows, photoRows] = await withDbRetry(async () => {
+      const created = await prisma.session.create({
+        data: {
+          id: newId,
+          userAgent: req.headers.get("user-agent")?.slice(0, 512) ?? null,
         },
-      }),
-      prisma.customPhoto.findMany({
-        orderBy: [{ order: "asc" }, { createdAt: "asc" }],
-        select: { id: true, name: true, caption: true },
-      }),
-    ]);
+      });
+      const [qs, cfgs, phs] = await Promise.all([
+        prisma.question.findMany({
+          where: { isActive: true },
+          orderBy: { order: "asc" },
+          select: { id: true, order: true, slug: true, text: true, type: true },
+        }),
+        prisma.appConfig.findMany({
+          where: {
+            key: {
+              in: ["closing_title", "closing_message", "closing_signature", "music_stage_map"],
+            },
+          },
+        }),
+        prisma.customPhoto.findMany({
+          orderBy: [{ order: "asc" }, { createdAt: "asc" }],
+          select: { id: true, name: true, caption: true },
+        }),
+      ]);
+      return [created, qs, cfgs, phs] as const;
+    });
 
     const musicMapRow = configRows.find((r) => r.key === "music_stage_map");
     let musicMap: Record<string, string> | undefined;
