@@ -49,6 +49,7 @@ class AudioManagerImpl {
 
   private lastSfxTime = new Map<SfxId, number>();
   private activeSfxVoices = new Map<SfxId, AudioBufferSourceNode>();
+  private pendingInitialSfx: SfxId | null = null;
 
   private unlocked = false;
   private prefs: AudioPreferences = { ...DEFAULT_AUDIO_PREFS };
@@ -260,6 +261,11 @@ class AudioManagerImpl {
         if (this.desiredStage) {
           await this.setMusicStage(this.desiredStage, true);
         }
+        if (this.pendingInitialSfx) {
+          const sfx = this.pendingInitialSfx;
+          this.pendingInitialSfx = null;
+          void this.playSfx(sfx);
+        }
       }
       this.emit();
       return this.unlocked;
@@ -411,7 +417,14 @@ class AudioManagerImpl {
 
   public async playSfx(id: SfxId): Promise<void> {
     this.ensurePrefsLoaded();
-    if (!this.unlocked || this.prefs.muted || this.prefs.sfxVolume <= 0.001) return;
+    if (this.prefs.muted || this.prefs.sfxVolume <= 0.001) return;
+    if (!this.unlocked) {
+      // Queue opening non-cursor SFX so it plays immediately as audio unlocks at start
+      if (!SFX_CONFIG[id]?.isCursorSfx && !this.pendingInitialSfx) {
+        this.pendingInitialSfx = id;
+      }
+      return;
+    }
 
     const cfg = SFX_CONFIG[id];
     if (!cfg) return;

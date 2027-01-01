@@ -119,7 +119,9 @@ export function NewYearFireworksIntro({ skipSignal, onComplete }: NewYearFirewor
     if (!g) return;
 
     completedRef.current = false;
+    audioManager.preloadSfx();
     void audioManager.setMusicStage("intro_ambient");
+    void audioManager.playSfx("floating_words");
 
     const prefersReduced =
       typeof window !== "undefined" &&
@@ -645,6 +647,7 @@ export function NewYearFireworksIntro({ skipSignal, onComplete }: NewYearFirewor
     let cancelled = false;
     let stageTriggered = false;
     let burstSfxTriggered = false;
+    let headlineSfxTriggered = false;
     let elapsed = prefersReduced ? 12.6 : 0;
     let lastNow = performance.now();
     let rafId = 0;
@@ -661,6 +664,11 @@ export function NewYearFireworksIntro({ skipSignal, onComplete }: NewYearFirewor
         burstSfxTriggered = true;
         void audioManager.setMusicStage("new_year_formation");
         void audioManager.playSfx("new_year_chime");
+      }
+
+      if (!headlineSfxTriggered && elapsed >= 11.85) {
+        headlineSfxTriggered = true;
+        void audioManager.playSfx("word_formation");
       }
 
       drawScene(res, elapsed);
