@@ -19,20 +19,20 @@ interface LiquidGlassWave {
   waveInfluence: number;
 }
 
-// 3 thinner, more transparent liquid-glass wave ribbons anchored in the lower horizon
+// 3 translucent liquid-glass wave ribbons anchored in the lower horizon
 const LIQUID_WAVES: LiquidGlassWave[] = [
   {
     freq: 1.45,
     speedMul: 0.55,
     phaseOffset: 0.5,
     ampScale: 0.85,
-    yOffsetRatio: 0.02,
-    fillTop: "rgba(255, 255, 255, 0.045)",
+    yOffsetRatio: 0.04,
+    fillTop: "rgba(255, 255, 255, 0.08)",
     fillBottom: "rgba(144, 213, 255, 0.0)",
-    rimColor: "rgba(220, 246, 255, 0.14)",
-    rimGlow: "rgba(210, 244, 255, 0.18)",
-    rimWidth: 0.8,
-    glowBlur: 8,
+    rimColor: "rgba(220, 246, 255, 0.28)",
+    rimGlow: "rgba(210, 244, 255, 0.36)",
+    rimWidth: 1.1,
+    glowBlur: 10,
     waveInfluence: 0.65,
   },
   {
@@ -40,13 +40,13 @@ const LIQUID_WAVES: LiquidGlassWave[] = [
     speedMul: 0.72,
     phaseOffset: 2.3,
     ampScale: 1.0,
-    yOffsetRatio: 0.1,
-    fillTop: "rgba(215, 243, 255, 0.055)",
+    yOffsetRatio: 0.12,
+    fillTop: "rgba(215, 243, 255, 0.10)",
     fillBottom: "rgba(255, 255, 255, 0.0)",
-    rimColor: "rgba(255, 255, 255, 0.16)",
-    rimGlow: "rgba(225, 248, 255, 0.2)",
-    rimWidth: 1.0,
-    glowBlur: 9,
+    rimColor: "rgba(255, 255, 255, 0.34)",
+    rimGlow: "rgba(225, 248, 255, 0.4)",
+    rimWidth: 1.35,
+    glowBlur: 12,
     waveInfluence: 0.85,
   },
   {
@@ -54,13 +54,13 @@ const LIQUID_WAVES: LiquidGlassWave[] = [
     speedMul: 0.62,
     phaseOffset: 4.1,
     ampScale: 0.92,
-    yOffsetRatio: 0.18,
-    fillTop: "rgba(255, 255, 255, 0.06)",
+    yOffsetRatio: 0.2,
+    fillTop: "rgba(255, 224, 240, 0.09)",
     fillBottom: "rgba(144, 213, 255, 0.0)",
-    rimColor: "rgba(240, 250, 255, 0.13)",
-    rimGlow: "rgba(255, 255, 255, 0.16)",
-    rimWidth: 0.9,
-    glowBlur: 8,
+    rimColor: "rgba(255, 232, 245, 0.26)",
+    rimGlow: "rgba(255, 214, 235, 0.34)",
+    rimWidth: 1.15,
+    glowBlur: 10,
     waveInfluence: 1.0,
   },
 ];
@@ -243,7 +243,7 @@ export function MusicWaveVisualizer() {
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className="fixed inset-x-0 bottom-0 h-[34vh] w-full z-[5] pointer-events-none block"
+      className="fixed inset-x-0 bottom-0 h-[30vh] w-full z-[18] pointer-events-none block"
     />
   );
 }

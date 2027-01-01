@@ -80,11 +80,11 @@ export const ANIMATION_CONFIG = {
   sakura: {
     blossomCount: 5400,
     bedCount: 680,
-    petalCount: 44,
-    petalBaseSpeedY: 0.22,
-    petalSpeedRangeY: 0.24,
+    petalCount: 96,
+    petalBaseSpeedY: 0.28,
+    petalSpeedRangeY: 0.28,
     petalSwayAmp: 0.35,
-    petalScale: 0.85,
+    petalScale: 0.44,
   },
 
   sparkles: {
@@ -1736,7 +1736,7 @@ function SakuraGarden({ choreography }: { choreography: React.MutableRefObject<C
 
   const blossomCount = isCompact ? 2200 : ANIMATION_CONFIG.sakura.blossomCount;
   const bedCount = isCompact ? 280 : ANIMATION_CONFIG.sakura.bedCount;
-  const petalCount = isCompact ? 28 : ANIMATION_CONFIG.sakura.petalCount;
+  const petalCount = isCompact ? 56 : ANIMATION_CONFIG.sakura.petalCount;
 
   const gardenData = useMemo(() => {
     const rand = mulberry32(8080);
@@ -1869,17 +1869,20 @@ function SakuraGarden({ choreography }: { choreography: React.MutableRefObject<C
       });
     }
 
-    const petalGeo = new THREE.PlaneGeometry(0.085, 0.055);
+    // Tiny 5-petal cherry blossom flowers gently falling across the scene after New Year animation
+    const petalGeo = blossomGeo;
     const petals = Array.from({ length: petalCount }, (_, i) => ({
-      toCamera: i % 5 === 0 ? 1 : 0,
-      x: (rand() - 0.5) * 9.5,
-      y: rand() * 5.2 - 0.4,
-      z: (rand() - 0.5) * 8.0 - 0.5,
+      toCamera: i % 4 === 0 ? 1 : 0,
+      x: (rand() - 0.5) * 14.0,
+      y: rand() * 6.4 - 0.5,
+      z: (rand() - 0.5) * 8.5 + 0.4,
       speedY: ANIMATION_CONFIG.sakura.petalBaseSpeedY + rand() * ANIMATION_CONFIG.sakura.petalSpeedRangeY,
       swayAmp: ANIMATION_CONFIG.sakura.petalSwayAmp + rand() * 0.45,
       swayFreq: 0.6 + rand() * 0.8,
       phase: rand() * Math.PI * 2,
       rotSpeed: 0.6 + rand() * 1.2,
+      scale: ANIMATION_CONFIG.sakura.petalScale * (0.78 + rand() * 0.52),
+      color: blossomPalette[Math.floor(rand() * blossomPalette.length)],
     }));
 
     return { groundGeo, pathGeo, stones, beds, trunkGeos, blossomGeo, blossomTransforms, petalGeo, petals };
@@ -1898,6 +1901,14 @@ function SakuraGarden({ choreography }: { choreography: React.MutableRefObject<C
     });
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+
+    const pMesh = petalRef.current;
+    if (pMesh) {
+      gardenData.petals.forEach((p, i) => {
+        pMesh.setColorAt(i, p.color);
+      });
+      if (pMesh.instanceColor) pMesh.instanceColor.needsUpdate = true;
+    }
 
     const bed = bedRef.current;
     if (!bed) return;
@@ -1947,17 +1958,17 @@ function SakuraGarden({ choreography }: { choreography: React.MutableRefObject<C
 
     const pMesh = petalRef.current;
     if (pMesh && gardenVisible) {
-      const petalOpacity = THREE.MathUtils.smoothstep(sakura, 0.25, 0.65);
-      (pMesh.material as THREE.MeshBasicMaterial).opacity = petalOpacity * 0.85;
+      const petalOpacity = THREE.MathUtils.smoothstep(sakura, 0.12, 0.48);
+      (pMesh.material as THREE.MeshBasicMaterial).opacity = petalOpacity * 0.92;
       gardenData.petals.forEach((p, i) => {
-        const fall = (((p.y - t * p.speedY) % 5.6) + 5.6) % 5.6;
-        const y = fall - 0.9;
+        const fall = (((p.y - t * p.speedY) % 6.4) + 6.4) % 6.4;
+        const y = fall - 1.05;
         const x = p.x + Math.sin(t * p.swayFreq + p.phase) * p.swayAmp;
-        const z = p.z + Math.cos(t * p.swayFreq * 0.7 + p.phase) * 0.25 + p.toCamera * (1 - fall / 5.6) * 3.5;
-        const gust = THREE.MathUtils.smoothstep(Math.sin(t * 0.23 + p.phase), -0.35, 0.25);
+        const z = p.z + Math.cos(t * p.swayFreq * 0.7 + p.phase) * 0.25 + p.toCamera * (1 - fall / 6.4) * 3.0;
+        const flutter = 0.82 + 0.18 * Math.sin(t * 1.1 + p.phase);
         dummy.position.set(x, y, z);
-        dummy.rotation.set(t * p.rotSpeed + p.phase, t * p.rotSpeed * 0.8, Math.sin(t + p.phase) * 0.7);
-        dummy.scale.setScalar(ANIMATION_CONFIG.sakura.petalScale * gust);
+        dummy.rotation.set(t * p.rotSpeed + p.phase, t * p.rotSpeed * 0.8, Math.sin(t + p.phase) * 0.85);
+        dummy.scale.setScalar(p.scale * flutter);
         dummy.updateMatrix();
         pMesh.setMatrixAt(i, dummy.matrix);
       });
@@ -2395,7 +2406,7 @@ function SceneController({
           night: 1,
           journey: 1,
           hearts: 1,
-          sorryAppear: 1,
+          sorryAppear: 0,
           sorryTextForm: 0,
           sorryTextDisperse: 0,
           sorryForm: 0,
@@ -2410,7 +2421,7 @@ function SceneController({
         return;
       }
 
-      // First show ONLY the Red Panda holding SORRY centered with SORRY words raining softly; then fade panda out for the fullscreen photo/closing showcase
+      // First show ONLY the Red Panda holding SORRY centered in the Sakura garden (no SORRY rain); then fade panda out for the fullscreen photo/closing showcase
       const finaleTl = gsap.timeline();
       finaleTl
         .to(c, {
@@ -2423,7 +2434,7 @@ function SceneController({
           pandaOffsetY: 0.42,
           pandaScale: 0.98,
           pandaMood: 0.0,
-          sorryAppear: 1,
+          sorryAppear: 0,
           sorryTextForm: 0,
           sorryTextDisperse: 0,
           sorryForm: 0,
@@ -2436,7 +2447,7 @@ function SceneController({
             void audioManager.playSfx("sorry_transition");
           },
         })
-        // Hold the panda clearly displaying SORRY in the SORRY rain before fading out for fullscreen photos
+        // Hold the panda clearly displaying SORRY before fading out for fullscreen photos
         .to({}, { duration: 3.4 })
         .to(c, {
           pandaReveal: 0,
