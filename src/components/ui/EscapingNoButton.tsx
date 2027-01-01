@@ -11,13 +11,13 @@ interface EscapingNoButtonProps {
 }
 
 const TRIGGER_RADIUS = 128;
-const RESET_AFTER_MS = 20_000 + 15 * 60_000; // 15 minutes 20 seconds before returning to initial placement and staying constant
+const RESET_AFTER_MS = 35_000; // Returns cleanly to initial placement after 35 seconds and stays constant
 
 /**
  * Light-pink capsule NO button with a sad face inside.
- * - Moves smoothly in all directions away from approaching cursor for up to 20 seconds.
+ * - Moves smoothly in all directions away from approaching cursor for up to 35 seconds.
  * - Clamped safely within the viewport and away from the YES button.
- * - After 20 seconds, returns to its initial resting place and stays constant for the rest of that question.
+ * - After 35 seconds, returns to its initial resting place and stays constant for the rest of that question.
  * - Repeats cleanly for every new question (resetKey).
  * - Cannot be successfully clicked.
  */
