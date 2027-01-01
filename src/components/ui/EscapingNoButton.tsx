@@ -7,24 +7,27 @@ import { audioManager } from "@/lib/audio/AudioManager";
 interface EscapingNoButtonProps {
   protectedRefs: Array<React.RefObject<HTMLElement | null>>;
   resetKey: string;
+  disabled?: boolean;
   onDodgingChange?: (dodging: boolean) => void;
+  onSelectNo?: () => void;
 }
 
 const TRIGGER_RADIUS = 128;
-const RESET_AFTER_MS = 35_000; // Returns cleanly to initial placement after 35 seconds and stays constant
+const RESET_AFTER_MS = 35_000; // Returns cleanly to initial placement after 35 seconds, stays constant, and becomes clickable
 
 /**
  * Light-pink capsule NO button with a sad face inside.
  * - Moves smoothly in all directions away from approaching cursor for up to 35 seconds.
  * - Clamped safely within the viewport and away from the YES button.
- * - After 35 seconds, returns to its initial resting place and stays constant for the rest of that question.
+ * - After 35 seconds, returns to its initial resting place, stays constant, and allows clicking NO.
  * - Repeats cleanly for every new question (resetKey).
- * - Cannot be successfully clicked.
  */
 export function EscapingNoButton({
   protectedRefs,
   resetKey,
+  disabled = false,
   onDodgingChange,
+  onSelectNo,
 }: EscapingNoButtonProps) {
   const btnRef = useRef<HTMLButtonElement>(null);
 
@@ -206,15 +209,11 @@ export function EscapingNoButton({
     };
   }, []);
 
-  const blockClickAndFlow = (e: React.SyntheticEvent<HTMLButtonElement>) => {
+  const handleDodgeInput = (e: React.SyntheticEvent<HTMLButtonElement>) => {
+    if (disabled || lockedAtRestRef.current) return;
     e.preventDefault();
     e.stopPropagation();
     void audioManager.playSfx("button_no");
-    if (lockedAtRestRef.current) {
-      // Already returned after 20s -> stay constantly at initial resting position
-      return;
-    }
-    // Give a smooth extra horizontal glide away if tapped/clicked during the 20s window
     const dir = offsetRef.current.x >= 0 ? 1 : -1;
     offsetRef.current.vx += dir * 24;
     if (resetAtRef.current === null) {
@@ -222,18 +221,31 @@ export function EscapingNoButton({
     }
   };
 
+  const handleNoClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (disabled) return;
+    if (lockedAtRestRef.current) {
+      void audioManager.playSfx("button_no");
+      onSelectNo?.();
+      return;
+    }
+    handleDodgeInput(e);
+  };
+
   return (
     <button
       ref={btnRef}
       type="button"
-      onPointerEnter={blockClickAndFlow}
-      onMouseEnter={blockClickAndFlow}
-      onPointerDown={blockClickAndFlow}
-      onTouchStart={blockClickAndFlow}
-      onMouseDown={blockClickAndFlow}
-      onClick={blockClickAndFlow}
-      aria-label="No — shyly glides away"
-      className="no-capsule relative z-30 inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold tracking-wide cursor-pointer whitespace-nowrap"
+      disabled={disabled}
+      onPointerEnter={handleDodgeInput}
+      onMouseEnter={handleDodgeInput}
+      onPointerDown={handleDodgeInput}
+      onTouchStart={handleDodgeInput}
+      onMouseDown={handleDodgeInput}
+      onClick={handleNoClick}
+      aria-label="No"
+      className="no-capsule relative z-30 inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold tracking-wide cursor-pointer whitespace-nowrap disabled:opacity-65 disabled:cursor-wait"
     >
       <SadFaceIcon className="w-4 h-4 shrink-0" />
       <span>NO</span>

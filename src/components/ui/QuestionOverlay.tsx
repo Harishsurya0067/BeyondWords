@@ -36,7 +36,7 @@ interface QuestionOverlayProps {
   submitting: boolean;
   errorMessage: string | null;
   onReactionChange?: (reaction: PandaReaction) => void;
-  onSubmitYesNo: (choice: "YES", comment?: string) => void;
+  onSubmitYesNo: (choice: "YES" | "NO", comment?: string) => void;
   onSubmitOpenEnded: (text: string) => void;
   onViewOnlyNext: () => void;
   onNavigateQuestion: (index: number) => void;
@@ -504,7 +504,14 @@ export function QuestionOverlay({
                     <EscapingNoButton
                       protectedRefs={[cardRef, yesBtnRef]}
                       resetKey={question.id}
+                      disabled={submitting}
                       onDodgingChange={setNoDodging}
+                      onSelectNo={() => {
+                        onSubmitYesNo(
+                          "NO",
+                          commonComment.trim().length > 0 ? commonComment : undefined
+                        );
+                      }}
                     />
                   </div>
 
