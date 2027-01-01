@@ -11,7 +11,7 @@ interface NewYearFireworksIntroProps {
 
 const SANS = '"Space Grotesk", Inter, system-ui, sans-serif';
 const MONO = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
-const DURATION = 15.6;
+const DURATION = 18.2;
 
 type BurstSpec = [number, number, number, number, string, ("peony" | "dense" | "ring" | "heart")?];
 
@@ -95,13 +95,15 @@ function makeCanvas(w: number, h: number): HTMLCanvasElement {
 export function NewYearFireworksIntro({ skipSignal, onComplete }: NewYearFireworksIntroProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const completedRef = useRef(false);
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
 
   useEffect(() => {
     if (skipSignal > 0 && !completedRef.current) {
       completedRef.current = true;
-      onComplete();
+      onCompleteRef.current();
     }
-  }, [skipSignal, onComplete]);
+  }, [skipSignal]);
 
   useEffect(() => {
     const cv = canvasRef.current;
@@ -416,16 +418,39 @@ export function NewYearFireworksIntro({ skipSignal, onComplete }: NewYearFirewor
       return { img: c, y: y - mid };
     };
 
-    const scaleWord = isPortrait ? 1 : 0.78;
     const words = [
-      lettering("HAPPY", 228 * scaleWord, 430 * sy, 760 * sr * 1.25, "#ffe9bd"),
-      lettering("NEW YEAR", 180 * scaleWord, 670 * sy, 920 * sr * 1.25, "#ffe9bd"),
-      lettering("2027", 360 * scaleWord, 1020 * sy, 900 * sr * 1.15, "#ffb625"),
+      lettering(
+        "HAPPY",
+        isPortrait ? 228 : 185,
+        isPortrait ? 430 * sy : 260,
+        isPortrait ? 760 * sr * 1.2 : W * 0.52,
+        "#ffe9bd"
+      ),
+      lettering(
+        "NEW YEAR",
+        isPortrait ? 180 : 148,
+        isPortrait ? 670 * sy : 430,
+        isPortrait ? 920 * sr * 1.2 : W * 0.64,
+        "#ffe9bd"
+      ),
+      lettering(
+        "2027",
+        isPortrait ? 360 : 275,
+        isPortrait ? 1020 * sy : 645,
+        isPortrait ? 900 * sr * 1.15 : W * 0.56,
+        "#ffb625"
+      ),
     ];
     const digits = [
       null,
       ...["1", "2", "3"].map((d, i) =>
-        lettering(d, 480 * scaleWord, 740 * sy, [190, 300, 300][i] * sr * 1.1, "#f0d09a")
+        lettering(
+          d,
+          isPortrait ? 480 : 380,
+          isPortrait ? 740 * sy : 430,
+          isPortrait ? [190, 300, 300][i] * sr * 1.1 : [170, 260, 260][i],
+          "#f0d09a"
+        )
       ),
     ];
 
@@ -476,12 +501,14 @@ export function NewYearFireworksIntro({ skipSignal, onComplete }: NewYearFirewor
       });
     };
 
+    let cancelled = false;
     let stageTriggered = false;
     let burstSfxTriggered = false;
-    const t0 = performance.now();
+    let t0 = performance.now();
     let rafId = 0;
 
     const tick = () => {
+      if (cancelled) return;
       if (document.hidden) {
         rafId = window.requestAnimationFrame(tick);
         return;
@@ -515,20 +542,31 @@ export function NewYearFireworksIntro({ skipSignal, onComplete }: NewYearFirewor
         stageTriggered = true;
         if (!completedRef.current) {
           completedRef.current = true;
-          onComplete();
+          onCompleteRef.current();
         }
-        return;
       }
 
       rafId = window.requestAnimationFrame(tick);
     };
 
-    rafId = window.requestAnimationFrame(tick);
+    // Wait briefly for fonts so lettering & code render cleanly, then start from t = 0
+    const fontLoads = [
+      `900 40px ${SANS}`,
+      `700 11px ${MONO}`,
+    ].map((f) => document.fonts.load(f));
+    Promise.race([Promise.allSettled(fontLoads), new Promise((r) => setTimeout(r, 600))]).then(
+      () => {
+        if (cancelled) return;
+        t0 = performance.now();
+        rafId = window.requestAnimationFrame(tick);
+      }
+    );
 
     return () => {
+      cancelled = true;
       window.cancelAnimationFrame(rafId);
     };
-  }, [onComplete]);
+  }, []);
 
   return (
     <motion.div
