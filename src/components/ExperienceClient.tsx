@@ -33,7 +33,7 @@ const ExperienceCanvas = dynamic(() => import("./three/ExperienceCanvas"), {
 
 export function ExperienceClient() {
   const [mounted, setMounted] = useState(false);
-  const [isUnsupportedDevice, setIsUnsupportedDevice] = useState(false);
+  const [isMobileOrTablet, setIsMobileOrTablet] = useState(false);
   const [accessWindow, setAccessWindow] = useState<AccessWindowConfigDTO>(DEFAULT_ACCESS_WINDOW);
   const [accessConfigLoaded, setAccessConfigLoaded] = useState(false);
   const [isTimeOpen, setIsTimeOpen] = useState(false);
@@ -71,11 +71,11 @@ export function ExperienceClient() {
     let active = true;
     const checkDevice = () => {
       const ua = navigator.userAgent || "";
-      const isMobileOrTablet =
+      const mobileOrTablet =
         /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(ua) ||
         (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
       const tooSmall = window.innerWidth < 1024;
-      setIsUnsupportedDevice(isMobileOrTablet || tooSmall);
+      setIsMobileOrTablet(mobileOrTablet || tooSmall);
     };
 
     const fetchAccessWindow = async () => {
@@ -137,6 +137,8 @@ export function ExperienceClient() {
     const timer = window.setInterval(checkTimeWindow, 1000);
     return () => window.clearInterval(timer);
   }, [accessConfigLoaded, accessWindow]);
+
+  const isUnsupportedDevice = accessWindow.desktopOnly && isMobileOrTablet;
 
   const canAccessExperience =
     mounted && accessConfigLoaded && !isUnsupportedDevice && isTimeOpen;
@@ -496,8 +498,8 @@ export function ExperienceClient() {
         </>
       )}
 
-      {/* Desktop/Laptop Only Unsupported Device Screen */}
-      {mounted && isUnsupportedDevice && (
+      {/* Desktop/Laptop Only Unsupported Device Screen (when enabled in Admin) */}
+      {mounted && accessConfigLoaded && isUnsupportedDevice && (
         <div className="fixed inset-0 z-40 flex items-center justify-center px-6">
           <div className="sky-glass max-w-md w-full rounded-[28px] px-7 py-8 text-center">
             <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#ff4f97]/14 text-[#b81d60]">

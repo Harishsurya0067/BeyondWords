@@ -32,6 +32,7 @@ export interface AccessWindowConfigDTO {
   enabled: boolean;
   openTime: string; // 24-hour "HH:MM", e.g. "23:00"
   closeTime: string; // 24-hour "HH:MM", e.g. "00:00"
+  desktopOnly: boolean;
 }
 
 export interface PhotoDTO {

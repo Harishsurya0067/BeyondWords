@@ -880,10 +880,10 @@ export function AdminDashboardClient({ admin }: AdminDashboardClientProps) {
                   <div>
                     <h2 className="font-display text-lg font-bold flex items-center gap-2">
                       <Clock className="w-4 h-4 text-[#ff4f97]" aria-hidden="true" />
-                      <span>Visitor Opening &amp; Closing Timing</span>
+                      <span>Visitor Permissions &amp; Timing</span>
                     </h2>
                     <p className="text-xs text-[#0b0e14]/55 mt-0.5">
-                      Control when visitors can open the public website (supports crossing midnight). Admin stays accessible anytime.
+                      Control allowed devices (Laptop/Mobile) and permitted opening/closing hours. Admin stays accessible anytime.
                     </p>
                   </div>
                   <button
@@ -900,6 +900,48 @@ export function AdminDashboardClient({ admin }: AdminDashboardClientProps) {
                   >
                     {accessWindow.enabled ? "Timed Window ON" : "Always Open (24/7)"}
                   </button>
+                </div>
+
+                {/* Device Permission: Laptop Only vs Laptop + Mobile */}
+                <div className="rounded-xl bg-[#f4f9fd] p-3 border border-[#0b0e14]/10 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-semibold text-[#0b0e14]">Allowed Devices</p>
+                    <p className="text-[11px] text-[#0b0e14]/55">
+                      {accessWindow.desktopOnly
+                        ? "Only desktop and laptop browsers can open the site."
+                        : "Both laptops and mobile phones/tablets can open the site."}
+                    </p>
+                  </div>
+                  <div className="inline-flex rounded-lg bg-white p-0.5 border border-[#0b0e14]/10">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setAccessWindow((w) => ({ ...w, desktopOnly: true }))
+                      }
+                      className={[
+                        "rounded-md px-3 py-1 text-[11px] font-semibold transition cursor-pointer",
+                        accessWindow.desktopOnly
+                          ? "bg-[#0b0e14] text-white"
+                          : "text-[#0b0e14]/65 hover:text-[#0b0e14]",
+                      ].join(" ")}
+                    >
+                      Laptop Only
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setAccessWindow((w) => ({ ...w, desktopOnly: false }))
+                      }
+                      className={[
+                        "rounded-md px-3 py-1 text-[11px] font-semibold transition cursor-pointer",
+                        !accessWindow.desktopOnly
+                          ? "bg-[#ff4f97] text-white"
+                          : "text-[#0b0e14]/65 hover:text-[#0b0e14]",
+                      ].join(" ")}
+                    >
+                      Laptop &amp; Mobile
+                    </button>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -947,11 +989,12 @@ export function AdminDashboardClient({ admin }: AdminDashboardClientProps) {
                     <button
                       type="button"
                       onClick={() =>
-                        setAccessWindow({
+                        setAccessWindow((w) => ({
+                          ...w,
                           enabled: true,
                           openTime: "23:00",
                           closeTime: "00:00",
-                        })
+                        }))
                       }
                       className="rounded-lg bg-[#f4f9fd] hover:bg-[#e7f3fc] px-2.5 py-1 text-[11px] font-medium border border-[#0b0e14]/10 cursor-pointer"
                     >

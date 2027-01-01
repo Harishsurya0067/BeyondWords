@@ -12,6 +12,7 @@ export async function GET() {
               "access_window_enabled",
               "access_open_time",
               "access_close_time",
+              "access_desktop_only",
             ],
           },
         },

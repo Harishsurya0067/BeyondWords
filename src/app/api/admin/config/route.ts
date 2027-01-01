@@ -16,6 +16,7 @@ const updateConfigSchema = z
         enabled: z.boolean(),
         openTime: z.string().regex(HHMM_RE),
         closeTime: z.string().regex(HHMM_RE),
+        desktopOnly: z.boolean().optional(),
       })
       .optional(),
   })
@@ -44,6 +45,7 @@ export async function GET() {
               "access_window_enabled",
               "access_open_time",
               "access_close_time",
+              "access_desktop_only",
             ],
           },
         },
@@ -111,7 +113,7 @@ export async function PUT(req: NextRequest) {
     }
 
     if (parsed.data.accessWindow) {
-      const { enabled, openTime, closeTime } = parsed.data.accessWindow;
+      const { enabled, openTime, closeTime, desktopOnly } = parsed.data.accessWindow;
       ops.push(
         prisma.appConfig.upsert({
           where: { key: "access_window_enabled" },
@@ -129,6 +131,15 @@ export async function PUT(req: NextRequest) {
           create: { key: "access_close_time", value: closeTime },
         })
       );
+      if (desktopOnly !== undefined) {
+        ops.push(
+          prisma.appConfig.upsert({
+            where: { key: "access_desktop_only" },
+            update: { value: String(desktopOnly) },
+            create: { key: "access_desktop_only", value: String(desktopOnly) },
+          })
+        );
+      }
     }
 
     await prisma.$transaction(ops);

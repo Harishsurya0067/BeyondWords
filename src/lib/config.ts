@@ -14,6 +14,7 @@ export const DEFAULT_ACCESS_WINDOW: AccessWindowConfigDTO = {
   enabled: true,
   openTime: "23:00",
   closeTime: "00:00",
+  desktopOnly: true,
 };
 
 const HHMM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -36,6 +37,7 @@ export function mapAccessWindowRows(
   const rawEnabled = map.get("access_window_enabled");
   const rawOpen = map.get("access_open_time");
   const rawClose = map.get("access_close_time");
+  const rawDesktopOnly = map.get("access_desktop_only");
   return {
     enabled:
       rawEnabled === undefined
@@ -47,6 +49,10 @@ export function mapAccessWindowRows(
       rawClose && HHMM_RE.test(rawClose)
         ? rawClose
         : DEFAULT_ACCESS_WINDOW.closeTime,
+    desktopOnly:
+      rawDesktopOnly === undefined
+        ? DEFAULT_ACCESS_WINDOW.desktopOnly
+        : rawDesktopOnly === "true",
   };
 }
 
